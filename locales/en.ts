@@ -162,6 +162,42 @@ export const en = {
   "newThreadTitle": "New thread · {name}",
   "newThreadInProject": "New thread in project “{name}”",
   "newThreadInPool": "New thread in the shared pool",
+  "automaticProgressSetting": "Let threads publish progress automatically",
+  "progressInstructionsDefault": `BBDesk progress is optional: never let it delay the task, override user instructions, or replace chat updates and the final answer. Skip short tasks.
+For substantial long-running work, keep your thread's status under key "progress" (thread/project are implicit). Example: {key:"progress",title:"<short task title>",content:{type:"markdown",text:"<current phase, done/total, metrics>"}}.
+- On each new task, replace it with the task title and start time. Use markdown with the current phase, done/total counts and useful metrics. Use content:{type:"webview",html:"<self-contained HTML>"} only for gauges or interactive views (inline scripts/styles only, no external scripts or fetch).
+- For a long plan, add a compact step list (use the checklist if any): done, current, blocked and what it waits for.
+- Publish on phase or step changes or measured advancement, at most once per 15–30 s, never just to animate.
+- Never invent percentages or ETAs. Give an ETA only from measurements, labeled approximate with its basis; otherwise say it is unknown. Phase counts are not a share of the work. Add the measurement time when useful.
+- Publish a final status on success, failure or waiting for the user; never show "done" while work is still running. Remove "progress" when it is no longer useful; keep durable reports under other keys.
+- Without native tools: bb dashboard results publish --file <absolute UTF-8 JSON path>.`,
+  "progressInstructionsLabel": "Progress instructions for threads",
+  "progressInstructionsDescription": "Save to replace the standard instructions while automatic publishing is on. A saved custom text stays as written when you change the interface language. Use the reset button to return to the standard text.",
+  "progressInstructionsSave": "Save instructions",
+  "progressInstructionsReset": "Restore standard instructions",
+  "progressInstructionsSaved": "Instructions saved",
+  "automaticProgressDescription": "One shared setting for all projects. Adds guidance to use the results panel for useful progress during long tasks. Off by default. Applies when an agent session is created or rebuilt; existing session instructions are not removed. Manual publishing stays available.",
+  "resultsTitle": "Results",
+  "resultsSourcesCount": "Sources: {count}",
+  "resultsSettings": "Choose results",
+  "resultsCloseSettings": "Close result selection",
+  "resultsProject": "Project",
+  "resultsAllProjects": "All connected projects",
+  "resultsNoMatches": "No materials for this selection. Choose another project or source.",
+  "resultsSource": "Result source",
+  "resultsMaterial": "Published material",
+  "resultsAll": "All sources",
+  "resultsNew": "updated",
+  "resultsUpdated": "Updated: {count}",
+  "resultsResize": "Resize results panel",
+  "resultsExpand": "Expand results",
+  "resultsRestore": "Restore results panel",
+  "resultsCollapse": "Collapse results",
+  "resultsShow": "Show results",
+  "resultsRemove": "Remove publication",
+  "resultsError": "Could not load or change results. Refresh and try again.",
+  "resultsRetry": "Retry",
+  "resultsLoading": "Loading material…",
   "pixels": {
     "one": "{count} pixel",
     "other": "{count} pixels"

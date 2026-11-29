@@ -5,13 +5,25 @@ import { languageSetting } from "./i18n";
 import { configSchema, trackedSchema, rpcContract, type DashboardConfig } from "./contracts";
 import { changeConfiguration, projectValidationIds, type ConfigMutation } from "./configuration";
 import { createActivitySync, type ActivitySyncWork } from "./activity-sync";
+import { createResultsService } from "./results-service";
+import { registerResultsInterfaces } from "./results-interfaces";
+import { resultCapabilities } from "./results-contract";
+import { automaticProgressSetting, defaultProgressInstructions, progressInstructionSetting } from "./automatic-progress";
 
 // Keep the original source exports for existing SDK consumers.
 export { rpcContract } from "./contracts";
 export type { DashboardConfig } from "./contracts";
 
 export default async function plugin(bb: BbPluginApi) {
-  bb.settings.define({ language: languageSetting });
+  const settings = bb.settings.define({ language: languageSetting, automaticProgress: automaticProgressSetting, progressInstructions: progressInstructionSetting });
+  let currentSettings = await settings.get();
+  settings.onChange(next => { currentSettings = next; });
+  bb.agents.contributeInstructions(() => {
+    if (!currentSettings.automaticProgress) return null;
+    return currentSettings.progressInstructions || defaultProgressInstructions(currentSettings.language);
+  });
+  const results = await createResultsService(bb);
+  registerResultsInterfaces(bb, results);
   const stored = configSchema.safeParse(await bb.storage.kv.get("config-v1"));
   let config: DashboardConfig = stored.success ? stored.data : { projects: [], launcher: [], sharedPool: true };
   const tracked = new Map<string, TrackedThread>();
@@ -168,6 +180,23 @@ export default async function plugin(bb: BbPluginApi) {
     return { restored: true };
   }
   bb.rpc.register(rpcContract, {
+    automatic_progress_set: async ({ enabled }) => ({ enabled: (await settings.experimental_set({ automaticProgress: enabled })).automaticProgress }),
+    progress_instructions_set: async ({ text }) => ({ text: (await settings.experimental_set({ progressInstructions: text || null })).progressInstructions }),
+    results_v1_capabilities: () => ({ ...resultCapabilities, types: [...resultCapabilities.types] }),
+    results_v1_list: input => results.list(input),
+    results_v1_feed: input => results.list({ ...input, projectIds: config.projects.filter(project => project.enabled).map(project => project.id) }),
+    results_v1_get: ({ projectId, id }) => results.get(projectId, id),
+    results_v1_publish: (input, ctx) => {
+      const caller = ctx.experimental_caller;
+      if (caller.kind !== "plugin") throw new Error("RESULTS_PLUGIN_CALLER_REQUIRED: agents should use dashboard_publish or bb dashboard results publish");
+      return results.publish(input.projectId, { kind: "plugin", id: caller.pluginId, label: caller.pluginId }, input);
+    },
+    results_v1_remove: (input, ctx) => {
+      const caller = ctx.experimental_caller;
+      if (caller.kind !== "plugin") throw new Error("RESULTS_PLUGIN_CALLER_REQUIRED");
+      return results.remove(input.projectId, { kind: "plugin", id: caller.pluginId, label: caller.pluginId }, input.key, input.expectedVersion);
+    },
+    results_v1_dismiss: ({ projectId, id, expectedVersion }) => results.dismiss(projectId, id, expectedVersion),
     snapshot: () => serial(async () => {
       // Read confirmed state without awaiting SDK history. The activity service runs
       // full passes at start, on reconnect and every minute, and retries failures

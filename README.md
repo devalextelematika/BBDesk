@@ -4,6 +4,15 @@ Your BB projects, chats and applications in one workspace.
 
 BBDesk combines an application launcher, project tabs and live activity indicators. Embedded chat and new-thread creation use BB's native components.
 
+## What's new in 0.1.15
+
+- **Project results:** View persistent reports, tables, diagrams, images, artifacts and interactive content from connected projects in a shared panel.
+- **Automatic progress:** Optionally let threads publish progress using server-wide, editable instructions.
+
+## What's new in 0.1.14
+
+- **Provider quotas:** View separate quota periods and reset countdowns, with adaptive refresh as usage rises.
+
 ## What's new in 0.1.13
 
 - **Provider quota fix:** BBDesk can load quotas on an empty cache without opening BB's Provider Usage panel first.
@@ -89,7 +98,7 @@ Unavailable saved entries appear in the same list and can be disconnected. Openi
 
 ## Requirements
 
-- BB `>=0.48` with Plugin SDK `>=0.6.94 <0.7.0`.
+- BB `>=0.48` with Plugin SDK `>=0.6.157 <0.7.0`.
 - For local development: Node.js 24.22.1 and npm 11 (the verified environment), with `bb` on PATH.
 - Internet access to download dependencies and build tools on first installation.
 
@@ -159,7 +168,7 @@ Keep test files independent of module cache and execution order. Avoid restoring
 
 Zod and `@get-bb/plugin-sdk` are the production npm dependencies. The server bundles the SDK RPC contract helper. BB supplies React and the public SDK runtime to the built frontend. Development dependencies include the SDK backend harness peers (`better-sqlite3`, `cron-parser`, `hono` and their required types), React/React DOM with Testing Library and jsdom for UI tests, TypeScript, and `css-tree` for CSS checks. Keep these test dependencies explicit even when the application does not import them directly.
 
-The lockfile pins the tested dependency tree; the SDK declaration/harness pin is `0.6.157`. That pin does not limit who can install BBDesk: BB checks `engines.bbPluginSdk`, whose floor stays at `0.6.94`. `npm run test:sdk-floor` runs the typecheck and the full suite against that floor SDK and then restores the pin. The BB CLI builds with its own SDK and can warn when that differs from the package pin. Record both versions when verifying a release. A successful build with one host SDK does not validate the entire declared compatibility range. Use a separate clean production-dependency copy to check the Git-install build policy described in [publishing notes](docs/PUBLISHING.md).
+The lockfile pins the tested dependency tree; the SDK declaration/harness pin is `0.6.157`. That pin does not limit who can install BBDesk: BB checks `engines.bbPluginSdk`, whose floor is `0.6.157`. `npm run test:sdk-floor` runs the typecheck and the full suite against that floor SDK and then restores the pin. The BB CLI builds with its own SDK and can warn when that differs from the package pin. Record both versions when verifying a release. A successful build with one host SDK does not validate the entire declared compatibility range. Use a separate clean production-dependency copy to check the Git-install build policy described in [publishing notes](docs/PUBLISHING.md).
 
 Activity snapshots return the last confirmed state without waiting for SDK history reads. An initial snapshot can have `syncedAt: null`; background reconciliation publishes updates through `dashboard-changed`. Configuration mutations acknowledge durable settings writes and schedule activity import separately, so a later synchronization failure does not mean that saving settings failed.
 
@@ -195,7 +204,7 @@ Existing RPC methods and whole-list replacement behavior remain available. See [
 
 Dependencies, generated `dist/`, archives and local verification reports are excluded from Git. See [publishing notes](docs/PUBLISHING.md) for release checks and authorization boundaries.
 
-Version `0.1.13` is a patch update from `0.1.12`. See the [changelog](CHANGELOG.md) and [v0.1.13 release notes](docs/releases/v0.1.13.md). Once the tag is published, install this exact version with `bb plugin install git:https://github.com/devalextelematika/BBDesk.git@v0.1.13`. Installing from the default GitHub URL follows the published default branch. Existing release tags must not be moved.
+Version `0.1.15` is a patch update from `0.1.14`. See the [changelog](CHANGELOG.md) and [v0.1.15 release notes](docs/releases/v0.1.15.md). Once the tag is published, install this exact version with `bb plugin install git:https://github.com/devalextelematika/BBDesk.git@v0.1.15`. Installing from the default GitHub URL follows the published default branch. Existing release tags must not be moved.
 
 ## License
 

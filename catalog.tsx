@@ -6,6 +6,7 @@ import { useTranslation } from "./use-translation";
 import { catalogChangeSchema, type DashboardConfig } from "./contracts";
 import { trapTab } from "./dom-utils";
 import type { ApplicationMode } from "./hooks/use-app-split";
+import { AutomaticProgressSetting } from "./components/automatic-progress-setting";
 
 const tabs = ["project", "app", "settings"] as const;
 type Props = {
@@ -104,6 +105,7 @@ export function Catalog(props: Props) {
           <input type="checkbox" checked={props.showQuotaDock} onChange={event => props.onQuotaDockVisibility(event.target.checked)}/>
           {tr("quotaShowSetting")}
         </label>
+        <AutomaticProgressSetting tr={tr}/>
         <div className="db-background-settings">
           <label><input type="checkbox" data-background-toggle checked={config.backgroundThreads?.enabled ?? false} disabled={busy}
             onChange={event => saveBackground(event.target.checked)}/>{tr("backgroundSetting")}</label>

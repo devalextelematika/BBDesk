@@ -1,5 +1,7 @@
 import { defineRpcContract } from "@get-bb/plugin-sdk";
 import { z } from "zod";
+import { progressInstructionSchema } from "./automatic-progress";
+import { resultListSchema, resultPageSchema, resultPublishSchema, resultRecordSchema } from "./results-contract";
 
 const id = z.string().min(1).max(200);
 const projectSchema = z.object({ id, enabled: z.boolean(), connectedAt: z.number().nonnegative() });
@@ -27,6 +29,15 @@ export type CatalogChange = z.infer<typeof catalogChangeSchema>;
 export type CatalogKind = z.infer<typeof kind>;
 
 export const rpcContract = defineRpcContract({
+  automatic_progress_set: { input: z.object({ enabled: z.boolean() }), output: z.object({ enabled: z.boolean() }) },
+  progress_instructions_set: { input: z.object({ text: progressInstructionSchema }), output: z.object({ text: progressInstructionSchema }) },
+  results_v1_capabilities: { input: z.null(), output: z.object({ version: z.literal(1), types: z.array(z.string()), maxPublicationBytes: z.number(), maxProjectPublications: z.number(), maxPageSize: z.number() }) },
+  results_v1_list: { input: resultListSchema, output: resultPageSchema },
+  results_v1_feed: { input: z.object({ offset: z.number().int().nonnegative().default(0), limit: z.number().int().min(1).max(100).default(100) }), output: resultPageSchema },
+  results_v1_get: { input: z.object({ projectId: id, id }), output: resultRecordSchema.nullable() },
+  results_v1_publish: { input: resultPublishSchema.extend({ projectId: id }), output: resultRecordSchema },
+  results_v1_remove: { input: z.object({ projectId: id, key: id, expectedVersion: z.number().int().positive().optional() }), output: z.object({ removed: z.boolean() }) },
+  results_v1_dismiss: { input: z.object({ projectId: id, id, expectedVersion: z.number().int().positive() }), output: z.object({ removed: z.boolean() }) },
   snapshot: { input: z.null(), output: z.object({ config: configSchema, tracked: z.array(trackedSchema), syncError: z.string().nullable(), syncedAt: z.number().nullable() }) },
   projects_set: { input: z.object({ ids: z.array(id).max(100), sharedPool: z.boolean().optional() }), output: configSchema },
   launcher_set: { input: z.object({ items: configSchema.shape.launcher }), output: configSchema },

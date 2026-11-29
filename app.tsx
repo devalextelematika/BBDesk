@@ -32,6 +32,7 @@ import type { DashboardConfig } from "./contracts";
 import { useTranslation } from "./use-translation";
 import { SmallButton } from "./components/workspace-button";
 import { ProjectWorkspace } from "./components/project-workspace";
+import { DashboardResults } from "./components/dashboard-results";
 import { SharedPoolWorkspace } from "./components/shared-pool-workspace";
 import { projectWorkspaceView, sharedPoolWorkspaceView } from "./workspace-view-models";
 import { trapTab, useElementWidth } from "./dom-utils";
@@ -292,6 +293,7 @@ function DashboardPage() {
         })}
         </div>
 
+        <DashboardResults tr={tr} projects={connected.map(project => ({ id: project.id, name: projectName(project.id) }))}/>
       </main>
       </ApplicationWorkspace>
     </div>

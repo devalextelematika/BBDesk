@@ -24,6 +24,8 @@ export function mount({ connected = false, launcher = [], threads = [], hiddenId
     sdk: { subscribe: () => () => {}, ...sdk },
     rpc: {
       snapshot: () => structuredClone(snapshot),
+      results_v1_list: () => ({ items: [], total: 0, nextOffset: null }),
+      results_v1_feed: () => ({ items: [], total: 0, nextOffset: null }),
       catalog_change: change => { snapshot.config = applyCatalogChange(snapshot.config, change, 100); return structuredClone(snapshot.config); },
       projects_set: ({ ids, sharedPool }) => { snapshot.config.projects = ids.map(id => ({ id, enabled: true, connectedAt: 100 })); if (typeof sharedPool === "boolean") snapshot.config.sharedPool = sharedPool; return snapshot.config; },
       launcher_set: ({ items }) => { snapshot.config.launcher = items; return snapshot.config; },
