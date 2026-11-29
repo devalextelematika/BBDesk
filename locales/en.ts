@@ -169,7 +169,7 @@ For substantial long-running work, keep your thread's status under key "progress
 - For a long plan, add a compact step list (use the checklist if any): done, current, blocked and what it waits for.
 - Publish on phase or step changes or measured advancement, at most once per 15–30 s, never just to animate.
 - Never invent percentages or ETAs. Give an ETA only from measurements, labeled approximate with its basis; otherwise say it is unknown. Phase counts are not a share of the work. Add the measurement time when useful.
-- Publish a final status on success, failure or waiting for the user; never show "done" while work is still running. Remove "progress" when it is no longer useful; keep durable reports under other keys.
+- Update the status when waiting for the user. BBDesk removes "progress" when the thread has no work or pending interaction left. Publish durable reports under other keys.
 - Without native tools: bb dashboard results publish --file <absolute UTF-8 JSON path>.`,
   "progressInstructionsLabel": "Progress instructions for threads",
   "progressInstructionsDescription": "Save to replace the standard instructions while automatic publishing is on. A saved custom text stays as written when you change the interface language. Use the reset button to return to the standard text.",

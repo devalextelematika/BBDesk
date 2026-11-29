@@ -1,6 +1,6 @@
 # Project results API v1
 
-BBDesk owns a persistent collection of project publications. Any thread can publish through agent tools or CLI. Any loaded plugin can publish through RPC. Results are stored even when BBDesk is closed and survive thread completion and plugin reload. Nothing is published automatically from chat messages. Requires BB Plugin SDK 0.6.157 or newer within the 0.6 series.
+BBDesk owns a persistent collection of project publications. Any thread can publish through agent tools or CLI. Any loaded plugin can publish through RPC. Durable results survive thread completion and plugin reload. The key `progress` is temporary for thread publications. BBDesk removes it after the thread finishes or fails, once background and queued work and pending interactions are clear. It also checks existing progress entries at startup. Nothing is published automatically from chat messages. Requires BB Plugin SDK 0.6.157 or newer within the 0.6 series.
 
 ## Agent tools
 

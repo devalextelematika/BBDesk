@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.16
+
+- Automatically remove temporary thread progress after work ends. Keep it visible while background or queued work remains or the thread is waiting for input.
+- Clean up leftover progress on startup and retain published reports under other keys.
+
+See the [v0.1.16 release notes](docs/releases/v0.1.16.md).
+
 ## 0.1.15
 
 - Add a shared project results panel for persistent reports, tables, diagrams, images, artifacts and interactive content published by threads and plugins.

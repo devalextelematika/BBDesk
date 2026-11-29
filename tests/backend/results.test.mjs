@@ -3,6 +3,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createFakePluginHost, makeThreadResponse } from '@get-bb/plugin-sdk/testing';
 import plugin from '../../server.ts';
+import { activityFixture, activityTest } from '../helpers/activity.mjs';
+import { listRow } from '../helpers/backend.mjs';
 const publication = { key: 'status', title: 'Build status', content: { type: 'markdown', text: '**Passed**' } };
 const ctx = (threadId = 't1') => ({ threadId, projectId: 'p1', signal: new AbortController().signal });
 const caller = pluginId => ({ experimental_caller: { kind: 'plugin', pluginId } });
@@ -81,4 +83,49 @@ test('global feed includes only connected projects, paginates across them and re
     assert.deepEqual((await h.harness.behavior.callRpc('results_v1_feed',{})).items.map(row=>row.projectId),['p1']);
     assert.equal((await h.harness.behavior.callRpc('results_v1_list',{projectId:'p2'})).total,1);
   } finally { await h.harness.lifecycle.dispose(); }
+});
+
+activityTest('thread progress disappears on completion and an old entry is cleaned on service start', async context => {
+  let thread = listRow({ status: 'active' });
+  const f = await activityFixture(context, { rows: [thread] });
+  f.host.harness.sdk.stub('threads.get', async () => thread);
+  f.host.harness.sdk.stub('projects.get', async ({ projectId }) => ({ id: projectId }));
+  const progress = { ...publication, key: 'progress' };
+  const first = await publish(f.host, 't1', progress);
+  const report = await publish(f.host);
+  const pluginProgress = await f.host.harness.behavior.callRpc('results_v1_publish', { ...progress, projectId: 'p1' }, caller('source'));
+  const visibleIds = async () => new Set((await f.rpc('results_v1_feed', {})).items.map(row => row.id));
+  const durableIds = new Set([report.id, pluginProgress.id]);
+  async function observe(changes) {
+    thread = { ...thread, ...changes };
+    f.setRows([thread]);
+    f.emit();
+    await f.tick(750);
+  }
+
+  await f.tick();
+  assert.ok((await visibleIds()).has(first.id));
+  await observe({ status: 'idle', hasPendingInteraction: true });
+  assert.ok((await visibleIds()).has(first.id));
+  await observe({ hasPendingInteraction: false, queuedWork: 'waiting' });
+  assert.ok((await visibleIds()).has(first.id));
+  await observe({ queuedWork: 'none', activity: { ...thread.activity, activeBackgroundCommandCount: 1 } });
+  assert.ok((await visibleIds()).has(first.id));
+
+  await publish(f.host, 't1', { ...progress, title: 'Done' });
+  const signalsBeforeCompletion = f.host.harness.realtimeSignals.length;
+  await observe({ activity: { ...thread.activity, activeBackgroundCommandCount: 0 } });
+  assert.deepEqual(await visibleIds(), durableIds);
+  assert.equal(await f.rpc('results_v1_get', { projectId: 'p1', id: first.id }), null);
+  assert.ok(f.host.harness.realtimeSignals.slice(signalsBeforeCompletion).some(signal => signal.channel === 'dashboard-results-changed'));
+
+  await observe({ status: 'active' });
+  assert.deepEqual(await visibleIds(), durableIds);
+  const next = await publish(f.host, 't1', progress);
+  assert.notEqual(next.id, first.id);
+  await f.stop();
+  f.setRows([{ ...thread, status: 'error' }]);
+  f.start();
+  await f.tick();
+  assert.deepEqual(await visibleIds(), durableIds);
 });

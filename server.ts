@@ -22,7 +22,7 @@ export default async function plugin(bb: BbPluginApi) {
     if (!currentSettings.automaticProgress) return null;
     return currentSettings.progressInstructions || defaultProgressInstructions(currentSettings.language);
   });
-  const results = await createResultsService(bb);
+  const results = await createResultsService(bb, requestProgressCheck);
   registerResultsInterfaces(bb, results);
   const stored = configSchema.safeParse(await bb.storage.kv.get("config-v1"));
   let config: DashboardConfig = stored.success ? stored.data : { projects: [], launcher: [], sharedPool: true };
@@ -95,6 +95,7 @@ export default async function plugin(bb: BbPluginApi) {
     const startedProjects = projectVersions();
     let fresh = true;
     try {
+      await results.cleanupProgress(work.full ? undefined : work.threads, signal);
       for (const project of config.projects.filter(p => p.enabled && (work.full || work.projects.includes(p.id)))) {
         if (!config.projects.some(entry => entry.id === project.id && entry.enabled)
           || startedProjects.get(project.id) !== (projectRevisions.get(project.id) ?? 0)) { fresh = false; continue; }
@@ -137,6 +138,9 @@ export default async function plugin(bb: BbPluginApi) {
     }
   }
   const sync = createActivitySync(reconcile);
+  function requestProgressCheck(threadId: string): void {
+    sync.requestThreads([threadId]);
+  }
   function mutateConfig(mutation: ConfigMutation) {
     return serial(async () => {
       const ids = projectValidationIds(config, mutation);
