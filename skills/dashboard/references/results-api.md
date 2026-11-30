@@ -76,6 +76,8 @@ const result = await bb.sdk.plugins.callRpc({
 | `image` | `url`, `alt` | Image with open-original link |
 | `artifact` | `url`, `description?` | Link to a file or large resource |
 | `webview` | `html` | Self-contained HTML in an opaque-origin sandboxed iframe |
+| `progress` | `start`, `current`, `target` (finite numbers, `start ≠ target`), `unit` (1–60 chars), `operation?`, `startedAt?`, `estimatedEndAt?` (ISO 8601 with offset) | Horizontal bar filled from start to target (clamped 0–100%, decreasing ranges allowed). Compact caption: value of target, unit, percent, operation and estimated finish. Details: nonzero start value, start time and the publication's update time |
+| `stages` | `stages: { title, state: "done" \| "current" \| "pending" }[]`, 1–200 in plan order, at most one `current` | 1–20 stages: scale with checkmarks for done stages and a highlighted current stage. 21 or more: bar of completed stages; the current stage is counted only after it is done and its title stays in the caption, e.g. "12 of 25 complete · Reconciliation". Details list every stage and the update time |
 
 Resource URLs must be absolute HTTP(S) URLs without embedded credentials. Upload binary and large artifacts using BB attachments first, then publish the resulting usable URL. Local machine paths are not browser resource URLs. URL accessibility still depends on the viewer's connection and authentication.
 

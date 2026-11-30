@@ -13,6 +13,7 @@ const paths = {
   MoreHorizontal: <><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></>,
   Plus: <path d="M12 5v14M5 12h14"/>,
   X: <path d="m6 6 12 12M18 6 6 18"/>,
+  Check: <path d="m5 12.5 4.5 4.5L19 7.5"/>,
   ChevronUp: <path d="m6 15 6-6 6 6"/>,
   ChevronDown: <path d="m6 9 6 6 6-6"/>,
   Maximize2: <path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/>,

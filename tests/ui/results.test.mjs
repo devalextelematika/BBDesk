@@ -190,3 +190,48 @@ test('failed per-column removal leaves the publication available and allows anot
   await act(async()=>fireEvent.click(p.slot.getByRole('button',{name:'Remove publication'})));
   assert.equal(calls,2);
 });
+
+const indicator = (id, content, version = 1) => ({ id, projectId: 'p1', source: { kind: 'thread', id: 't-' + id, label: 't-' + id }, key: 'progress', title: id, type: content.type, version, createdAt: 1, updatedAt: Date.UTC(2026, 10, 30, 9, 30), content });
+const stages = (count, done) => ({ type: 'stages', stages: Array.from({ length: count }, (_, index) => ({ title: index === done ? 'Reconciliation' : 'Step ' + (index + 1), state: index < done ? 'done' : index === done ? 'current' : 'pending' })) });
+const label = () => document.querySelector('.db-indicator-label').textContent;
+test('progress renders a measured bar with compact operation and estimate, and times in details', async () => {
+  const p = await mount([indicator('import', { type: 'progress', start: 200, current: 640, target: 1000, unit: 'records', operation: 'Checking addresses', startedAt: '2026-11-30T09:00:00Z', estimatedEndAt: '2026-11-30T23:00:00Z' })]);
+  const bar = await p.slot.findByRole('progressbar');
+  assert.equal(bar.getAttribute('aria-valuenow'), '55');
+  assert.equal(bar.firstElementChild.style.inlineSize, '55%');
+  assert.match(label(), /^640 of 1,000 records · 55% · Checking addresses · est\. finish \S/);
+  const details = bar.closest('.db-indicator').querySelector('details').textContent;
+  assert.match(details, /Start value: 200 records/); assert.match(details, /Started: \S/); assert.match(details, /Updated: \S/);
+  assert.doesNotMatch(label(), /Started|Updated/);
+});
+test('stage plans of 1 and 20 use the scale, 21 switch to a bar, and a completed stage updates in place', async () => {
+  const p = await mount([indicator('single', stages(1, 0))]);
+  await p.slot.findByText('Reconciliation', { selector: 'strong' });
+  let root = document.querySelector('.db-indicator');
+  assert.equal(root.dataset.mode, 'scale'); assert.equal(root.querySelectorAll('.db-stage-scale > li').length, 1);
+  assert.equal(p.slot.queryByRole('progressbar'), null);
+  await p.update([indicator('single', stages(20, 4), 2)]);
+  await waitFor(() => assert.equal(document.querySelectorAll('.db-stage-scale > li').length, 20));
+  root = document.querySelector('.db-indicator');
+  assert.equal(root.querySelectorAll('li[data-state="done"] svg').length, 4);
+  assert.equal(root.querySelectorAll('.db-stage-scale > li[data-state="current"]').length, 1);
+  assert.equal(label(), '4 of 20 complete · Reconciliation');
+  await p.update([indicator('single', stages(20, 5), 3)]);
+  await waitFor(() => assert.equal(document.querySelectorAll('.db-stage-scale li[data-state="done"] svg').length, 5));
+  assert.equal(label(), '5 of 20 complete · Reconciliation');
+  await p.update([indicator('single', stages(25, 12), 4)]);
+  const bar = await p.slot.findByRole('progressbar');
+  assert.equal(bar.getAttribute('aria-valuenow'), '48');
+  assert.equal(document.querySelector('.db-indicator').dataset.mode, 'bar');
+  assert.equal(label(), '12 of 25 complete · Reconciliation');
+  assert.equal(document.querySelectorAll('.db-result-column').length, 1);
+  await p.update([indicator('single', stages(21, 0), 5)]);
+  await waitFor(() => assert.equal(label(), '0 of 21 complete · Reconciliation'));
+});
+test('existing free-form publications render next to the new indicators', async () => {
+  const p = await mount([material('one'), indicator('plan', stages(3, 1)), { ...material('notes', 't9'), type: 'markdown', content: { type: 'markdown', text: 'Plain **notes**' } }]);
+  await p.slot.findByText('one v1');
+  await p.slot.findByText('Reconciliation', { selector: 'strong' });
+  await waitFor(() => assert.match(document.querySelector('[data-result-id="notes"]').textContent, /Plain (?:\*\*)?notes/));
+  assert.equal(document.querySelectorAll('.db-result-column').length, 3);
+});

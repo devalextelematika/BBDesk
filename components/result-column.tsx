@@ -46,7 +46,7 @@ export function ResultColumn({ summary, projectName, active, onActivate, onSeen,
     </div>
     {failed && <div className="db-results-error" role="alert">{tr("resultsError")} <button onClick={() => setRetry(p => p + 1)}>{tr("resultsRetry")}</button></div>}
     <div className="db-results-content" aria-busy={!failed && record?.id !== summary.id}>
-      {record && record.id === summary.id ? <ResultContent row={record}/> : !failed ? <span role="status">{tr("resultsLoading")}</span> : null}
+      {record && record.id === summary.id ? <ResultContent row={record} tr={tr}/> : !failed ? <span role="status">{tr("resultsLoading")}</span> : null}
     </div>
   </section>;
 }

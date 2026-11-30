@@ -129,3 +129,47 @@ activityTest('thread progress disappears on completion and an old entry is clean
   await f.tick();
   assert.deepEqual(await visibleIds(), durableIds);
 });
+
+const stagePlan = (count, doneCount) => Array.from({ length: count }, (_, index) => ({
+  title: 'Stage ' + (index + 1), state: index < doneCount ? 'done' : index === doneCount ? 'current' : 'pending',
+}));
+test('progress and stages publish through the agent tool, update by key and are advertised as capabilities', async () => {
+  const h = await host();
+  try {
+    const progress = { key: 'progress', title: 'Import', content: { type: 'progress', start: 200, current: 640, target: 1000, unit: 'records', operation: 'Checking', startedAt: '2026-11-30T10:00:00+03:00', estimatedEndAt: '2026-11-30T12:00:00Z' } };
+    const first = await publish(h, 't1', progress);
+    const second = await publish(h, 't1', { ...progress, content: { ...progress.content, current: 800 } });
+    assert.equal(second.id, first.id); assert.equal(second.version, 2);
+    const row = await h.harness.behavior.callRpc('results_v1_get', { projectId: 'p1', id: first.id });
+    assert.equal(row.type, 'progress'); assert.equal(row.content.current, 800); assert.equal(row.content.start, 200);
+    for (const count of [1, 20, 21]) {
+      const saved = await publish(h, 't2', { key: 'plan', title: 'Plan', content: { type: 'stages', stages: stagePlan(count, 0) } });
+      const stored = await h.harness.behavior.callRpc('results_v1_get', { projectId: 'p1', id: saved.id });
+      assert.equal(stored.type, 'stages'); assert.equal(stored.content.stages.length, count);
+    }
+    const capabilities = await h.harness.behavior.callRpc('results_v1_capabilities', null);
+    assert.ok(['markdown', 'webview', 'progress', 'stages'].every(type => capabilities.types.includes(type)));
+    const cli = await h.harness.behavior.runCli(['results', 'publish', '--data', JSON.stringify({ key: 'plan', title: 'Plan', content: { type: 'stages', stages: stagePlan(3, 1) } })], ctx('t2'));
+    assert.equal(cli.exitCode, 0); assert.equal(JSON.parse(cli.stdout).version, 4);
+  } finally { await h.harness.lifecycle.dispose(); }
+});
+test('progress and stages reject ambiguous payloads and leave the previous publication intact', async () => {
+  const h = await host();
+  try {
+    const valid = { key: 'progress', title: 'Run', content: { type: 'progress', start: 0, current: 1, target: 10, unit: 'files' } };
+    const saved = await publish(h, 't1', valid);
+    for (const content of [
+      { ...valid.content, target: 0 },
+      { ...valid.content, unit: '' },
+      { ...valid.content, current: Number.NaN },
+      { ...valid.content, estimatedEndAt: 'soon' },
+      { ...valid.content, startedAt: '2026-11-30T10:00:00' },
+      { type: 'stages', stages: [] },
+      { type: 'stages', stages: [{ title: 'A', state: 'current' }, { title: 'B', state: 'current' }] },
+      { type: 'stages', stages: [{ title: 'A', state: 'blocked' }] },
+      { type: 'stages', stages: stagePlan(201, 0) },
+    ]) await assert.rejects(publish(h, 't1', { ...valid, content }));
+    const row = await h.harness.behavior.callRpc('results_v1_get', { projectId: 'p1', id: saved.id });
+    assert.equal(row.version, 1); assert.equal(row.content.current, 1);
+  } finally { await h.harness.lifecycle.dispose(); }
+});

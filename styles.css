@@ -127,9 +127,9 @@
 .db-quota-segment { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:2px; align-items:baseline; font-size:10px; font-variant-numeric:tabular-nums; }
 .db-quota-segment-label { color:var(--muted-foreground); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .db-quota-countdown { justify-self:end; color:var(--muted-foreground); font-size:9px; white-space:nowrap; }
-.db-quota-segment progress { --db-quota-fill:#478cd8; }
-.db-quota-segment:nth-child(even) progress { --db-quota-fill:#3f4cc7; }
-[data-single="true"] > .db-quota-segment progress { --db-quota-fill:var(--db-accent); }
+.db-quota-segment progress { --db-quota-fill:color-mix(in srgb,var(--foreground) 65%,var(--background)); }
+.db-quota-segment:nth-child(even) progress { --db-quota-fill:color-mix(in srgb,var(--foreground) 45%,var(--background)); }
+[data-single="true"] > .db-quota-segment progress { --db-quota-fill:color-mix(in srgb,var(--foreground) 65%,var(--background)); }
 .db-quota-segment[data-level="warning"] progress, .db-quota-segment[data-level="critical"] progress { --db-quota-fill:currentColor; color:inherit; }
 .db-quota-warning { display:inline-flex; flex:none; margin-inline-start:auto; color:var(--warning-text,#b66700); }
 .db-quota [data-level="warning"] { color:var(--warning-text,#b66700); }
@@ -143,7 +143,7 @@
 .db-quota-line { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:baseline; gap:3px 5px; padding:4px 0; font-size:11px; }
 .db-quota-line strong { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-weight:600; }
 .db-quota-line span { font-weight:600; font-variant-numeric:tabular-nums; white-space:nowrap; }
-.db-quota-line progress { color:var(--db-accent); }
+.db-quota-line progress { color:color-mix(in srgb,var(--foreground) 65%,var(--background)); }
 .db-quota-line progress[data-level="warning"] { color:var(--warning-text,#b66700); }
 .db-quota-line progress[data-level="critical"] { color:var(--destructive-text,var(--destructive,#c93334)); }
 .db-quota progress { appearance:none; grid-column:1/-1; width:100%; height:4px; border:0; border-radius:4px; background:var(--muted); }
@@ -284,6 +284,28 @@
 .db-root .db-results-content img { max-width:100%; height:auto; }
 .db-root .db-results-content iframe { width:100%; height:100%; border:0; background:var(--db-results-background); }
 .db-root .db-results-content:has(> iframe) { padding:0; overflow:hidden; }
+.db-root .db-indicator { display:flex; flex-direction:column; gap:4px; min-width:0; padding-top:2px; font-variant-numeric:tabular-nums; }
+.db-root .db-indicator-bar { height:6px; border-radius:3px; background:var(--muted); overflow:hidden; }
+.db-root .db-indicator-bar > span { display:block; height:100%; border-radius:inherit; background:var(--db-accent); }
+.db-root .db-indicator-label { margin:0; line-height:1.35; overflow-wrap:anywhere; }
+.db-root .db-indicator-label strong { font-weight:600; }
+.db-root .db-indicator-muted { color:var(--muted-foreground); }
+.db-root .db-indicator-details { font-size:11px; color:var(--muted-foreground); }
+.db-root .db-indicator-details summary { width:max-content; cursor:pointer; }
+.db-root .db-indicator-details :is(ul,ol) { margin:2px 0; padding-inline-start:16px; }
+.db-root .db-indicator-details p { margin:2px 0; }
+.db-root .db-stage-list li[data-state="current"] { color:var(--foreground); font-weight:600; }
+.db-root .db-stage-scale { display:flex; margin:0; padding:0; list-style:none; min-width:0; }
+.db-root .db-stage-scale > li { position:relative; display:flex; flex:1 1 0; min-width:0; max-width:36px; padding-inline:1px; }
+.db-root .db-stage-scale > li::before { content:""; position:absolute; inset-inline:0; top:calc(50% - 1px); height:2px; background:var(--border); }
+.db-root .db-stage-scale > li:first-child::before { inset-inline-start:50%; }
+.db-root .db-stage-scale > li:last-child::before { inset-inline-end:50%; }
+.db-root .db-stage-scale > li:only-child::before { display:none; }
+.db-root .db-stage-scale > li[data-state="done"]::before { background:color-mix(in srgb,var(--foreground) 45%,transparent); }
+.db-root .db-stage-marker { position:relative; display:grid; place-items:center; width:min(16px,100%); aspect-ratio:1; margin-inline:auto; box-sizing:border-box; border:1.5px solid var(--border); border-radius:50%; background:var(--db-results-background); color:var(--background); }
+.db-root .db-stage-marker svg { width:80%; height:80%; stroke-width:3; }
+.db-root .db-stage-scale > li[data-state="done"] .db-stage-marker { border-color:transparent; background:color-mix(in srgb,var(--foreground) 60%,var(--db-results-background)); }
+.db-root .db-stage-scale > li[data-state="current"] .db-stage-marker { border-color:var(--db-accent); background:var(--db-accent); box-shadow:0 0 0 2px color-mix(in srgb,var(--db-accent) 35%,transparent); }
 .db-root .db-results-error { padding:4px 10px; color:var(--destructive); }
 .db-root .db-results-error button { font:inherit; color:var(--foreground); background:transparent; border:0; text-decoration:underline; text-underline-offset:3px; cursor:pointer; }
 .db-root .db-results :is(button,select,[tabindex]):focus-visible { outline:2px solid var(--ring); outline-offset:-2px; }

@@ -7,6 +7,7 @@ BBDesk combines an application launcher, project tabs and live activity indicato
 ## What's new in 0.1.15
 
 - **Project results:** View persistent reports, tables, diagrams, images, artifacts and interactive content from connected projects in a shared panel.
+- **Progress and stages:** Threads can show measured progress as a bar and step plans as a stage scale; plans over 20 stages become a bar of completed stages.
 - **Automatic progress:** Optionally let threads publish progress using server-wide, editable instructions.
 
 ## What's new in 0.1.14

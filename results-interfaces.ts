@@ -4,7 +4,7 @@ import { resultCapabilities, resultPublishSchema } from "./results-contract";
 import type { ResultsService } from "./results-service";
 
 export function registerResultsInterfaces(bb: BbPluginApi, service: ResultsService) {
-  bb.agents.registerTool({ name: "dashboard_publish", description: "Publish or replace a project result in BBDesk. Same key updates your thread's material. Maximum 128 KiB; use artifact URLs for large files. Does not send a message to other threads.", parameters: resultPublishSchema,
+  bb.agents.registerTool({ name: "dashboard_publish", description: "Publish or replace a project result in BBDesk. Same key updates your thread's material. Content types: markdown, mermaid, table, image, artifact, webview; progress {start,current,target,unit,operation?,startedAt?,estimatedEndAt?} for measurable volume; stages {stages:[{title,state:done|current|pending}]} for an ordered plan. Maximum 128 KiB; use artifact URLs for large files. Does not send a message to other threads.", parameters: resultPublishSchema,
     async execute(input, ctx) { const scope = await service.threadSource(ctx.threadId, ctx.projectId); const row = await service.publish(scope.projectId, scope.source, input); return JSON.stringify({ id: row.id, version: row.version, key: row.key }); } });
   bb.agents.registerTool({ name: "dashboard_list", description: "List BBDesk result metadata in this project, or get one full result by id.",
     parameters: z.object({ id: z.string().optional(), offset: z.number().int().nonnegative().default(0), limit: z.number().int().min(1).max(100).default(100) }),

@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.1.17
+
+- Add `progress` and `stages` publication types: a measured bar from start to target, and a stage scale for plans of up to 20 stages that becomes a bar of completed stages from 21 on.
+- Update the standard automatic-progress instructions to choose progress, stages or free-form content by the meaning of the work.
+- Show model usage quota bars in neutral theme colors instead of blue.
+
+See the [v0.1.17 release notes](docs/releases/v0.1.17.md).
+
 ## 0.1.16
 
 - Automatically remove temporary thread progress after work ends. Keep it visible while background or queued work remains or the thread is waiting for input.

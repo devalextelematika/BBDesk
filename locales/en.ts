@@ -164,11 +164,12 @@ export const en = {
   "newThreadInPool": "New thread in the shared pool",
   "automaticProgressSetting": "Let threads publish progress automatically",
   "progressInstructionsDefault": `BBDesk progress is optional: never let it delay the task, override user instructions, or replace chat updates and the final answer. Skip short tasks.
-For substantial long-running work, keep your thread's status under key "progress" (thread/project are implicit). Example: {key:"progress",title:"<short task title>",content:{type:"markdown",text:"<current phase, done/total, metrics>"}}.
-- On each new task, replace it with the task title and start time. Use markdown with the current phase, done/total counts and useful metrics. Use content:{type:"webview",html:"<self-contained HTML>"} only for gauges or interactive views (inline scripts/styles only, no external scripts or fetch).
-- For a long plan, add a compact step list (use the checklist if any): done, current, blocked and what it waits for.
-- Publish on phase or step changes or measured advancement, at most once per 15–30 s, never just to animate.
-- Never invent percentages or ETAs. Give an ETA only from measurements, labeled approximate with its basis; otherwise say it is unknown. Phase counts are not a share of the work. Add the measurement time when useful.
+For substantial long-running work, keep your thread's status under key "progress" with dashboard_publish (thread/project are implicit). Choose the content type by the meaning of the work; BBDesk chooses the display.
+- Measurable volume (records, files, tests, bytes): {type:"progress",start,current,target,unit,operation?,startedAt?,estimatedEndAt?}. start is the value when the task began, target is the goal; times are ISO 8601 with offset. Example: {key:"progress",title:"Import customers",content:{type:"progress",start:0,current:640,target:1000,unit:"records",operation:"Checking addresses"}}.
+- A long plan of steps: {type:"stages",stages:[{title,state}]} in plan order; state is "done", "current" or "pending", at most one current (take states from the checklist if any). Example: {key:"progress",title:"Release 2.4",content:{type:"stages",stages:[{title:"Build",state:"done"},{title:"Tests",state:"current"},{title:"Publish",state:"pending"}]}}.
+- Anything else (blockers, mixed status, notes): markdown or table; webview only for interactive views (inline scripts/styles only, no external scripts or fetch).
+- On each new task, replace "progress". Republish under the same key when the value changes measurably or a stage changes state, at most once per 15–30 s, never just to animate. BBDesk records the update time.
+- Never invent values, percentages or ETAs. Set estimatedEndAt only from a measured rate; otherwise omit it. Stage counts are not a share of the work.
 - Update the status when waiting for the user. BBDesk removes "progress" when the thread has no work or pending interaction left. Publish durable reports under other keys.
 - Without native tools: bb dashboard results publish --file <absolute UTF-8 JSON path>.`,
   "progressInstructionsLabel": "Progress instructions for threads",
@@ -198,6 +199,18 @@ For substantial long-running work, keep your thread's status under key "progress
   "resultsError": "Could not load or change results. Refresh and try again.",
   "resultsRetry": "Retry",
   "resultsLoading": "Loading material…",
+  "numberLocale": "en-US",
+  "resultsProgressValue": "{current} of {target} {unit} · {percent}%",
+  "resultsProgressEta": "est. finish {time}",
+  "resultsProgressStart": "Start value: {value}",
+  "resultsStartedAt": "Started: {time}",
+  "resultsUpdatedAt": "Updated: {time}",
+  "resultsDetails": "Details",
+  "resultsStagesComplete": "{done} of {total} complete",
+  "resultsStagesLabel": "Stages",
+  "resultsStageDone": "Completed",
+  "resultsStageCurrent": "Current",
+  "resultsStagePending": "Pending",
   "pixels": {
     "one": "{count} pixel",
     "other": "{count} pixels"
