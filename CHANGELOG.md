@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.1.18
+
+- Use native host application panes on BB 0.51 and newer for BBDesk columns and accordion layouts, preserving the mounted application and its input. Older BB versions retain embedded frames.
+- Open application names beside BBDesk in BB's native split; the adjacent button uses the selected layout. Columns are the default for browsers without a saved preference.
+- Reuse already-open applications, respect BB's eight-pane limit, and show localized notices while another application is opening or when pane controls are unavailable.
+- Move application, activity and Catalog controls into BBDesk's native title bar when available, with an in-page fallback. Hide these controls while typing with the mobile keyboard open.
+- Collapse an empty, unfocused composer while keeping focused editors, drafts and active voice input expanded.
+- Refresh locked cross-spawn and Hono dependencies to address npm audit findings.
+
+See the [v0.1.18 release notes](docs/releases/v0.1.18.md).
+
 ## 0.1.17
 
 - Add `progress` and `stages` publication types: a measured bar from start to target, and a stage scale for plans of up to 20 stages that becomes a bar of completed stages from 21 on.

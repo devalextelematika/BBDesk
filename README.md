@@ -4,6 +4,14 @@ Your BB projects, chats and applications in one workspace.
 
 BBDesk combines an application launcher, project tabs and live activity indicators. Embedded chat and new-thread creation use BB's native components.
 
+## What's new in 0.1.18
+
+- **Native applications:** On BB 0.51+, BBDesk columns and accordion layouts use native BB panes and preserve the mounted application's input. Older BB versions retain embedded frames.
+- **Application opening:** Click an application name to open it beside BBDesk. Its adjacent Split button uses your selected layout, with columns as the default for browsers without a saved choice. Already-open applications are reused and BB's eight-pane limit is respected.
+- **Compact workspace:** Application, activity and Catalog controls move into the native title bar when available. Empty, unfocused composers collapse; controls hide while the mobile keyboard is open.
+
+See the [0.1.18 release notes](docs/releases/v0.1.18.md).
+
 ## What's new in 0.1.15
 
 - **Project results:** View persistent reports, tables, diagrams, images, artifacts and interactive content from connected projects in a shared panel.
@@ -77,7 +85,7 @@ Drag a bottom thread tab or a conversation from the history panel into the works
 - Hidden tabs disappear as soon as hiding succeeds, without a timed placeholder. Hiding the current conversation selects a neighboring tab; hiding a background conversation keeps the current chat open.
 - Start a thread with its project preselected in BB's native composer.
 - Change permission mode before the next prompt in an existing thread. New threads start with the last mode successfully used in BBDesk, remembered in this browser; BB still enforces provider and machine limits.
-- Open registered application screens here, in BB's native split, or in a resizable column in BBDesk.
+- Open registered application screens beside BBDesk in BB's native split, or use the adjacent Split button for your selected column or accordion layout.
 - Collapse and resize the application panel; its layout is remembered in your browser.
 - Follow delegated agents through activity indicators without retaining completed subagent rows.
 
@@ -205,7 +213,7 @@ Existing RPC methods and whole-list replacement behavior remain available. See [
 
 Dependencies, generated `dist/`, archives and local verification reports are excluded from Git. See [publishing notes](docs/PUBLISHING.md) for release checks and authorization boundaries.
 
-Version `0.1.15` is a patch update from `0.1.14`. See the [changelog](CHANGELOG.md) and [v0.1.15 release notes](docs/releases/v0.1.15.md). Once the tag is published, install this exact version with `bb plugin install git:https://github.com/devalextelematika/BBDesk.git@v0.1.15`. Installing from the default GitHub URL follows the published default branch. Existing release tags must not be moved.
+Version `0.1.18` is a patch update from `0.1.17`. See the [changelog](CHANGELOG.md) and [v0.1.18 release notes](docs/releases/v0.1.18.md). Install this exact version with `bb plugin install git:https://github.com/devalextelematika/BBDesk.git@v0.1.18`. Installing from the default GitHub URL follows the published default branch. Existing release tags must not be moved.
 
 ## License
 

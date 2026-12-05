@@ -3,7 +3,7 @@ name: dashboard
 description: Use the BBDesk plugin's launcher and selected-project activity screen.
 ---
 
-Open BBDesk through BB navigation. Add applications through Catalog; the main button opens here, the split button uses BB's native split by default, with new-tab fallback. Enable the browser-local BBDesk split in Catalog → More settings to open multiple app columns alongside chat. Drag their tinted headers to reposition them and use the dividers to resize. Project selection and launcher order belong to this plugin, not the BB sidebar. The stable plugin id remains `dashboard` and its page is `/plugins/dashboard/home`.
+Open BBDesk through BB navigation. Add applications through Catalog. Click an application name to open it in a native BB pane beside BBDesk. Use its adjacent Split button to open it inside BBDesk in Columns (the default) or Accordion. Catalog → More settings also offers native BB split. BBDesk respects a previously selected mode. On BB 0.51+, each internal application uses one host pane, and the window limit of eight includes BBDesk and other panes. Older versions use embedded frames. The stable plugin id is `dashboard` and its page is `/plugins/dashboard/home`.
 
 ## Publish project results
 

@@ -5,7 +5,7 @@ const editorSelector = 'textarea:not([readonly]):not([disabled]), input:not([rea
 
 // The frame keeps its natural host geometry while its child fits the visual
 // viewport. Measuring the resized child would subtract the keyboard repeatedly.
-export function useMobileComposerViewport(frameRef: RefObject<HTMLDivElement | null>) {
+export function useMobileComposerViewport(frameRef: RefObject<HTMLDivElement | null>, setMobileComposing: (active: boolean) => void) {
   useLayoutEffect(() => {
     const frame = frameRef.current;
     const view = frame?.ownerDocument.defaultView;
@@ -18,6 +18,7 @@ export function useMobileComposerViewport(frameRef: RefObject<HTMLDivElement | n
     let fullHeight = Math.max(view.innerHeight, doc.documentElement.clientHeight, viewport.height);
 
     const reset = () => {
+      if (frame.dataset.mobileComposing) setMobileComposing(false);
       delete frame.dataset.mobileComposing;
       frame.style.removeProperty("--db-visible-height");
       frame.style.removeProperty("--db-visible-top");
@@ -48,6 +49,7 @@ export function useMobileComposerViewport(frameRef: RefObject<HTMLDivElement | n
       }
       const top = Math.max(rect.top, viewport.offsetTop);
       const bottom = Math.min(rect.bottom, viewport.offsetTop + viewport.height);
+      if (!frame.dataset.mobileComposing) setMobileComposing(true);
       frame.dataset.mobileComposing = "true";
       frame.style.setProperty("--db-visible-top", `${Math.max(0, top - rect.top)}px`);
       frame.style.setProperty("--db-visible-height", `${Math.max(0, bottom - top)}px`);
@@ -75,5 +77,5 @@ export function useMobileComposerViewport(frameRef: RefObject<HTMLDivElement | n
       if (animation !== undefined) view.cancelAnimationFrame(animation);
       reset();
     };
-  }, [frameRef]);
+  }, [frameRef, setMobileComposing]);
 }

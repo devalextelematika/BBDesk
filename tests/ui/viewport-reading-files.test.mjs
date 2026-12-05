@@ -1,5 +1,5 @@
 import '../../scripts/test-loader.mjs';
-import { test, app, fireEvent, within, act, dom, JSDOM, withUiCleanup } from '../helpers/dom.mjs';
+import { test, app, createElement, renderSlot, fireEvent, within, waitFor, act, dom, JSDOM, withUiCleanup } from '../helpers/dom.mjs';
 import { item, thread, mount } from '../helpers/dashboard.mjs';
 import assert from 'node:assert/strict';
 import { parse, generate, walk } from 'css-tree';
@@ -9,7 +9,6 @@ import { readFileSync } from 'node:fs';
 import { parseChatFileLink, resolveChatFilePath } from '../../chat-file-links.ts';
 
 test("connection warning waits three seconds, resets after recovery and preserves the chat", async context => {
-  assert.equal(app.navPanels[0].headerContent, undefined);
   const slot = mount({ connected: true, language: "en", threads: [thread("a", "p1", "Alpha")] });
   const chat = await slot.findByTestId("bb-thread-chat");
   const warning = () => slot.container.querySelector(".db-warning");
@@ -35,6 +34,37 @@ test("connection warning waits three seconds, resets after recovery and preserve
   assert.equal(warning(), null);
   slot.lifecycle.unmount();
   act(() => context.mock.timers.tick(1));
+});
+
+test("the BBDesk title bar owns the activity controls when the host slot is available", async () => {
+  const { component: Page, headerContent: HeaderSlot } = app.navPanels[0];
+  const view = renderSlot({ component: props => createElement("div", null,
+    createElement("header", null, createElement(HeaderSlot, props)),
+    createElement("div", null, createElement("div", { "data-testid": "plugin-panel-body" }, createElement(Page, props))),
+  ) }, { subPath: "" }, {
+    pluginId: "dashboard",
+    settings: { language: "en" },
+    sidebarThreads: { status: "ready", projects: [], threads: [] },
+    sdk: { system: { version: async () => ({ currentVersion: "0.50.1" }) } },
+    rpc: {
+      snapshot: () => ({ config: { projects: [], launcher: [] }, tracked: [], syncError: null, syncedAt: 0 }),
+      results_v1_feed: () => ({ items: [], total: 0, nextOffset: null }),
+    },
+  });
+  const titleBar = view.container.querySelector("header");
+  assert.ok(titleBar.querySelector(".db-header[data-in-title]"));
+  assert.equal(view.getByTestId("plugin-panel-body").querySelector(".db-header"), null);
+  const launcher = within(titleBar).getByRole("button", { name: "Hide applications" });
+  fireEvent.click(launcher);
+  assert.equal(launcher.getAttribute("aria-expanded"), "false");
+  const settings = within(titleBar).getByRole("button", { name: "Configure projects and applications" });
+  await waitFor(() => assert.equal(settings.disabled, false));
+  settings.focus();
+  fireEvent.click(settings);
+  const dialog = await view.findByRole("dialog");
+  fireEvent.keyDown(dialog, { key: "Escape" });
+  assert.equal(view.queryByRole("dialog"), null);
+  assert.ok(document.activeElement === settings);
 });
 
 test("narrow history overlays the workspace, closes after selection and restores focus", async () => {
@@ -144,7 +174,7 @@ test("search, browser chrome, pinch zoom and desktop resizing do not activate mo
   const native = await slot.findByTestId("bb-thread-chat");
   const frame = slot.container.querySelector(".db-viewport");
   frame.getBoundingClientRect = () => ({ top: 120, bottom: 956, height: 836, width: 440 });
-  const search = document.createElement("input"); frame.querySelector(".db-header").append(search);
+  const search = document.createElement("input"); frame.append(search);
   search.focus(); mobile.resize({ height: 550 }); await mobile.flush();
   assert.equal(frame.dataset.mobileComposing, undefined);
   const editor = document.createElement("div"); editor.setAttribute("contenteditable", "true"); editor.tabIndex = 0; native.append(editor); editor.focus();

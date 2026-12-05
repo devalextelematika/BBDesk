@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
+import { createPortal } from "react-dom";
 import type { DragEvent, ReactNode } from "react";
 import {
   definePluginApp, useRealtimeConnectionState, useSdk,
@@ -21,6 +22,7 @@ import { useWorkspaceSync } from "./hooks/use-workspace-sync";
 import { useThreadCompletion } from "./hooks/use-thread-completion";
 import { useWorkspaceActions } from "./hooks/use-workspace-actions";
 import { useAppSplit } from "./hooks/use-app-split";
+import { appPaneEngine, observeHostApps, openHostApp, releaseHostApp } from "./native-app-panes";
 import { useThreadDragging } from "./hooks/use-thread-dragging";
 import { readThreadDrag, threadDragType, sharedPoolLimit, type PoolEntry } from "./split-layout";
 import { usePanelFocus } from "./hooks/use-panel-focus";
@@ -56,7 +58,28 @@ function ConnectionWarning() {
 }
 const quotaVisibilityKey = "bb-dashboard:provider-usage-visible:v1";
 
-function DashboardPage() {
+function useDashboardHeaderSlot(frame: RefObject<HTMLDivElement | null>) {
+  const [slot, setSlot] = useState<HTMLElement | null>(null);
+  useLayoutEffect(() => {
+    // BB mounts the title and body separately. Find the slot in this pane.
+    const body = frame.current?.closest('[data-testid="plugin-panel-body"]');
+    const pane = body?.parentElement?.parentElement;
+    if (!pane) return;
+    const sync = () => {
+      const header = body?.parentElement?.previousElementSibling;
+      observer.disconnect();
+      observer.observe(pane, { childList: true });
+      if (header?.tagName === "HEADER") observer.observe(header, { childList: true, subtree: true });
+      setSlot(header?.tagName === "HEADER" ? header.querySelector<HTMLElement>("[data-bbdesk-header-slot]") : null);
+    };
+    const observer = new MutationObserver(sync);
+    sync();
+    return () => observer.disconnect();
+  }, [frame]);
+  return slot;
+}
+
+function DashboardPage({ headerSlot, mobileComposing }: { headerSlot: HTMLElement | null; mobileComposing: boolean }) {
   const { t: tr, language, isLoading: languageLoading } = useTranslation();
   const launcherPanel = useLauncherPanel();
   const [showQuotaDock, setShowQuotaDock] = useState(() => readStored(quotaVisibilityKey, raw => raw !== false, true));
@@ -71,6 +94,41 @@ function DashboardPage() {
   const sdk = useSdk();
   const live = useThreads();
   const navigation = useLauncherNavigation();
+  const [engine, setEngine] = useState<ReturnType<typeof appPaneEngine>>(null);
+  const [versionAttempt, setVersionAttempt] = useState(0);
+  const [splitNotice, setSplitNotice] = useState<"appPaneFull" | "appPanePending" | "appVersionPending" | "appCloseUnavailable" | null>(null);
+  useEffect(() => {
+    const abort = new AbortController();
+    async function readVersion() {
+      try {
+        const info = await sdk.system.version({ signal: abort.signal });
+        if (!abort.signal.aborted) {
+          setEngine(appPaneEngine(info.currentVersion));
+          setSplitNotice(null);
+        }
+      } catch {
+        if (!abort.signal.aborted) setSplitNotice("appVersionPending");
+      }
+    }
+    void readVersion();
+    return () => abort.abort();
+  }, [sdk, versionAttempt]);
+  const [hostIds, setHostIds] = useState<string[]>([]);
+  const hostOptions = useRef({ navigation, appSplit });
+  const hostObserver = useRef<ReturnType<typeof observeHostApps> | null>(null);
+  useEffect(() => {
+    hostOptions.current = { navigation, appSplit };
+    hostObserver.current?.refresh();
+  });
+  useEffect(() => {
+    if (engine !== "host") return;
+    const observer = observeHostApps(() => hostOptions.current.navigation, () => launcherPanel.root.current, ids => {
+      setHostIds(ids);
+      if (hostOptions.current.appSplit.internalSplit) hostOptions.current.appSplit.syncHostApps(ids);
+    });
+    hostObserver.current = observer;
+    return () => { observer.dispose(); hostObserver.current = null; };
+  }, [engine]);
   const pluginId = usePluginId();
   const drafts = useDraftIds();
   const controller = useWorkspace();
@@ -89,7 +147,7 @@ function DashboardPage() {
   usePanelFocus(historyRef, historyProject, historyOpener);
   const config = data?.config;
   const sharedPoolEnabled = config?.sharedPool !== false;
-  const appPanes = appSplit.appSplit.appIds.flatMap(id => {
+  const appPanes = (engine === "host" ? internalSplit ? hostIds : [] : appSplit.appSplit.appIds).flatMap(id => {
     const entry = config?.launcher.find(app => app.id === id);
     const icon = navigation?.items.find(item => item.id === id)?.icon;
     return entry ? [{ ...entry, icon }] : [];
@@ -176,8 +234,27 @@ function DashboardPage() {
     dispatch({ type: "conversation.toggle", id: t.id });
   }
   const apps = navigation?.items.filter(item => item.pluginId && item.pluginId !== pluginId) ?? [];
-  function openAppAlongside(id: string, item: (typeof apps)[number] | undefined) {
-    if (!internalSplit || item?.action?.kind !== "open-plugin-panel") { navigation?.actions.activate(id, { target: "split" }); return; }
+  function openApp(id: string, insideDesk: boolean) {
+    if (!navigation) return;
+    if (!engine) {
+      setSplitNotice("appVersionPending");
+      setVersionAttempt(n => n + 1);
+      return;
+    }
+    setSplitNotice(null);
+    const item = apps.find(app => app.id === id);
+    if (engine === "host") {
+      const result = openHostApp(id, navigation, insideDesk, launcherPanel.overlayOpen ? launcherPanel.close : undefined);
+      if (result !== "opened") { setSplitNotice(result === "full" ? "appPaneFull" : "appPanePending"); return; }
+      if (insideDesk && item?.action.kind === "open-plugin-panel") appSplit.openApp(id);
+      hostObserver.current?.refresh();
+      return;
+    }
+    if (!insideDesk || item?.action.kind !== "open-plugin-panel") {
+      if (launcherPanel.overlayOpen) launcherPanel.close();
+      navigation.actions.activate(id, { target: "split" });
+      return;
+    }
     const existing = launcherPanel.root.current?.querySelectorAll<HTMLIFrameElement>("iframe[data-bbdesk-app]");
     const pane = Array.from(existing ?? []).find(frame => frame.dataset.bbdeskApp === id);
     if (pane) {
@@ -214,6 +291,21 @@ function DashboardPage() {
   }
   const pool = selectPoolWorkspace(workspace, sharedPool, workspaceState.pendingPool, activeProject?.id, tr);
   const { states: poolStates, queued: poolQueued } = pool;
+  const Header = headerSlot ? "div" : "header";
+  const statusNotice = <span className="db-sr" role="status">{notice && tr(notice)}</span>;
+  const header = <Header className="db-header" data-in-title={headerSlot ? "" : undefined} lang={language}
+    hidden={mobileComposing} style={{ visibility: languageLoading ? "hidden" : undefined }}>
+    <button ref={launcherPanel.toggle} type="button" className="db-icon-btn db-launcher-toggle" title={launcherPanel.open ? tr("hideApps") : tr("showApps")} aria-label={launcherPanel.open ? tr("hideApps") : tr("showApps")} aria-expanded={launcherPanel.open} aria-controls={launcherPanel.panelId} onClick={launcherPanel.toggleOpen}><Icon name={launcherPanel.open ? "PanelLeftClose" : "PanelLeftOpen"} className="db-icon"/></button>
+    <div className="db-thread-indicators" role="group" aria-label={tr("activitySummary", { working: runningCount, attention: attentionCount })}>
+      {workspace.indicators.map(t => {
+        const state = statusOf(t, tr);
+        const label = `${projectName(t.projectId)} · ${t.displayTitle}: ${state.text}`;
+        return <button key={t.id} type="button" className="db-thread-indicator" data-thread-id={t.id} title={label} aria-label={label} aria-pressed={sharedPool.open ? sharedPool.active === t.id : opened === t.id} onClick={() => openThread(t)}><ThreadIndicator tone={state.tone} subagent={isSubagent(t)}/></button>;
+      })}
+    </div>
+    <SmallButton label={tr("workspaceSettings")} icon="Settings2" disabled={!data || saving} onClick={openSettings}/>
+    {!headerSlot && statusNotice}
+  </Header>;
   return <div ref={launcherPanel.root} className={`db-root${launcherPanel.resizing ? " db-resizing" : ""}`} lang={language} aria-busy={languageLoading || undefined} style={{ ...launcherPanel.style, visibility: languageLoading ? "hidden" : undefined }} onKeyDown={event => {
     if (event.defaultPrevented) return;
     if (event.key === "Escape") {
@@ -224,33 +316,33 @@ function DashboardPage() {
     if (compactWorkspace && historyProject && historyRef.current) trapTab(event, historyRef.current, 'button:not(:disabled), a[href]');
     launcherPanel.onKeyDown(event);
   }}>
-    <header className="db-header">
-      <button ref={launcherPanel.toggle} type="button" className="db-icon-btn db-launcher-toggle" title={launcherPanel.open ? tr("hideApps") : tr("showApps")} aria-label={launcherPanel.open ? tr("hideApps") : tr("showApps")} aria-expanded={launcherPanel.open} aria-controls={launcherPanel.panelId} onClick={launcherPanel.toggleOpen}><Icon name={launcherPanel.open ? "PanelLeftClose" : "PanelLeftOpen"} className="db-icon"/></button>
-      <div className="db-thread-indicators" role="group" aria-label={tr("activitySummary", { working: runningCount, attention: attentionCount })}>
-        {workspace.indicators.map(t => {
-          const state = statusOf(t, tr);
-          const label = `${projectName(t.projectId)} · ${t.displayTitle}: ${state.text}`;
-          return <button key={t.id} type="button" className="db-thread-indicator" data-thread-id={t.id} title={label} aria-label={label} aria-pressed={sharedPool.open ? sharedPool.active === t.id : opened === t.id} onClick={() => openThread(t)}><ThreadIndicator tone={state.tone} subagent={isSubagent(t)}/></button>;
-        })}
-      </div>
-      <SmallButton label={tr("workspaceSettings")} icon="Settings2" disabled={!data || saving} onClick={openSettings}/>
-      <span className="db-sr" role="status">{notice && tr(notice)}</span>
-    </header>
+    {headerSlot ? createPortal(header, headerSlot) : header}
+    {headerSlot && statusNotice}
     <div className="db-layout" data-launcher-open={launcherPanel.open} data-launcher-overlay={launcherPanel.overlayOpen}>
       <div ref={launcherPanel.panel} id={launcherPanel.panelId} className="db-launcher-shell" inert={!launcherPanel.open} aria-hidden={!launcherPanel.open}>
       <aside className="db-launcher" aria-label={tr("appsPanel")}>
+        {splitNotice && <div className="db-warning" role="status">{tr(splitNotice)}</div>}
         <LauncherList entries={data ? config!.launcher : null} apps={apps} applicationMode={applicationMode} tr={tr}
-          onOpen={id => navigation?.actions.activate(id, { target: "current" })} onOpenAlongside={openAppAlongside}
+          onOpen={id => openApp(id, false)} onOpenAlongside={id => openApp(id, internalSplit)}
           onReorder={(id, targetId, after) => reorder("app", id, targetId, after)}/>
         {showQuotaDock && <ProviderUsageDock visible={launcherPanel.open} tr={tr} language={language}/>}
       </aside>
       <div className="db-launcher-resize" {...launcherPanel.resizeProps}/>
       </div>
       <div className="db-launcher-backdrop" aria-hidden="true" onClick={launcherPanel.close}/>
-      <ApplicationWorkspace panes={appPanes} mode={applicationMode} activeAppId={appSplit.appSplit.activeAppId}
+      <ApplicationWorkspace nativeSlots={engine === "host"} panes={engine ? appPanes : []} mode={applicationMode} activeAppId={appSplit.appSplit.activeAppId}
         setActiveApp={appSplit.setActiveApp} order={appSplit.appSplit.order} weights={appSplit.appSplit.sizes}
-        setOrder={appSplit.setOrder} setWeights={appSplit.setWeights} close={appSplit.closeApp}
-        openInBB={id => { navigation?.actions.activate(id, { target: "split" }); appSplit.closeApp(id); }}>
+        setOrder={appSplit.setOrder} setWeights={appSplit.setWeights} close={id => {
+          if (engine === "host" && !releaseHostApp(id, true)) { setSplitNotice("appCloseUnavailable"); return; }
+          appSplit.closeApp(id);
+          hostObserver.current?.refresh();
+        }}
+        openInBB={id => {
+          if (engine === "host") releaseHostApp(id, false);
+          else navigation?.actions.activate(id, { target: "split" });
+          appSplit.closeApp(id);
+          hostObserver.current?.refresh();
+        }}>
       <main ref={mainRef} className="db-main" aria-label={tr("workspace")} data-compact-workspace={compactWorkspace}>
         <div className="db-project-bar" data-shared-pool={sharedPool.open && sharedPoolEnabled || undefined}>
           {data && projectTabs.length > 0 && <ProjectTabs projects={projectTabs}
@@ -297,18 +389,26 @@ function DashboardPage() {
       </main>
       </ApplicationWorkspace>
     </div>
-    {settings && config && <Catalog applicationMode={applicationMode} onApplicationMode={appSplit.changeApplicationMode} config={config} projects={live.projects} apps={apps} appsReady={!!navigation} projectsStatus={live.status}
+    {settings && config && <Catalog applicationMode={applicationMode} onApplicationMode={mode => {
+      if (engine === "host" && mode === "native") hostIds.forEach(id => releaseHostApp(id, false));
+      appSplit.changeApplicationMode(mode);
+    }} config={config} projects={live.projects} apps={apps} appsReady={!!navigation} projectsStatus={live.status}
       showQuotaDock={showQuotaDock} onQuotaDockVisibility={changeQuotaVisibility}
       opener={settingsOpener} change={changeCatalog} onClose={() => setSettings(false)}/>}
   </div>;
 }
 function DashboardViewport() {
   const frame = useRef<HTMLDivElement>(null);
-  useMobileComposerViewport(frame);
+  const [mobileComposing, setMobileComposing] = useState(false);
+  const headerSlot = useDashboardHeaderSlot(frame);
+  useMobileComposerViewport(frame, setMobileComposing);
   const target = embeddedTarget();
-  return target ? <EmbeddedLaunch id={target}/> : <div ref={frame} className="db-viewport"><DashboardPage/></div>;
+  return target ? <EmbeddedLaunch id={target}/> : <div ref={frame} className="db-viewport"><DashboardPage headerSlot={headerSlot} mobileComposing={mobileComposing}/></div>;
+}
+function DashboardHeaderSlot() {
+  return <div data-bbdesk-header-slot=""/>;
 }
 export default definePluginApp(app => {
   app.slots.experimental_sidebarNavigation({ id: "launcher", title: "BBDesk", placement: "rail", component: LauncherNavigation });
-  app.slots.navPanel({ id: "dashboard", title: "BBDesk", icon: "dashboard/mark", path: "home", component: DashboardViewport });
+  app.slots.navPanel({ id: "dashboard", title: "BBDesk", icon: "dashboard/mark", path: "home", component: DashboardViewport, headerContent: DashboardHeaderSlot });
 });

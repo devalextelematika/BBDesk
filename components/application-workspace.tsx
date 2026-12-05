@@ -50,8 +50,8 @@ function fitEmbeddedPanel(frame: HTMLIFrameElement) {
   doc.head.append(style);
 }
 
-export function ApplicationWorkspace({ panes, mode, activeAppId, setActiveApp, order, weights, setOrder, setWeights, close, openInBB, children }: {
-  order: string[]; weights: Record<string, number>;
+export function ApplicationWorkspace({ panes, nativeSlots = false, mode, activeAppId, setActiveApp, order, weights, setOrder, setWeights, close, openInBB, children }: {
+  nativeSlots?: boolean; order: string[]; weights: Record<string, number>;
   mode: ApplicationMode; activeAppId: string; setActiveApp: (id: string) => void;
   setOrder: (order: string[]) => void; setWeights: (weights: Record<string, number>) => void;
   panes: AppPane[]; close: (id: string) => void; openInBB: (id: string) => void; children: ReactNode;
@@ -112,6 +112,11 @@ export function ApplicationWorkspace({ panes, mode, activeAppId, setActiveApp, o
     next[index - 1] = left + move; next[index] = right - move;
     const average = widths.reduce((a, b) => a + b, 0) / widths.length;
     setWeights(Object.fromEntries(ids.map((id, i) => [id, next[i]! / average])));
+  }
+  function content(pane: AppPane) {
+    return nativeSlots ? <div data-bbdesk-native-slot={pane.id} style={{ flex: 1, minHeight: 0 }}/> :
+      <iframe title={pane.label} data-bbdesk-app={pane.id} src="/plugins/dashboard/home"
+        onLoad={event => fitEmbeddedPanel(event.currentTarget)}/>;
   }
   if (mode === "accordion" && panes.length > 1) {
     const accordionIds = [...order.filter(id => panes.some(pane => pane.id === id)), ...panes.map(pane => pane.id).filter(id => !order.includes(id))];
@@ -178,8 +183,7 @@ export function ApplicationWorkspace({ panes, mode, activeAppId, setActiveApp, o
               <SmallButton icon="X" label={t("closeSplit", { name: pane.label })} onClick={() => close(pane.id)}/>
             </div>
             <div id={`db-app-body-${pane.id}`} className="db-app-accordion-body" hidden={!active}>
-              <iframe title={pane.label} data-bbdesk-app={pane.id} src="/plugins/dashboard/home"
-                onLoad={event => fitEmbeddedPanel(event.currentTarget)}/>
+              {content(pane)}
             </div>
           </div>;
         })}
@@ -220,8 +224,7 @@ export function ApplicationWorkspace({ panes, mode, activeAppId, setActiveApp, o
             <SmallButton icon="Columns2" label={t("openBbSplit")} onClick={() => openInBB(pane.id)}/>
             <SmallButton icon="X" label={t("closeSplit", { name: pane.label })} onClick={() => close(pane.id)}/>
           </div>
-          <iframe title={pane.label} data-bbdesk-app={pane.id} src="/plugins/dashboard/home"
-            onLoad={event => fitEmbeddedPanel(event.currentTarget)}/>
+          {content(pane)}
         </section>
       </Fragment>;
     })}

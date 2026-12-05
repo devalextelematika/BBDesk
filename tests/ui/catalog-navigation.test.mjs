@@ -299,14 +299,15 @@ test("common threads remain a special catalog control and keep their distinct ta
   assert.equal(slot.queryByRole('tab',{name:/^Personal,/}),null);
 });
 
-test("launcher main and adjacent-area controls issue separate native targets", async () => {
+test("both launcher buttons open beside BBDesk when native BB split is selected", async () => {
+  window.localStorage.setItem("bb-dashboard:application-mode:v1", JSON.stringify("native"));
   const slot = mount({ launcher: [{ id: item.id, label: item.label }] });
   await slot.findByText("Заметки");
   fireEvent.click(slot.getByRole("button", { name: "Заметки", exact: true }));
   fireEvent.click(slot.getByRole("button", { name: "Открыть Заметки рядом", exact: true }));
   const calls = slot.navigation.inspection.sidebarNavigationCalls;
   assert.equal(calls.length, 2);
-  assert.match(JSON.stringify(calls[0]), /current/);
+  assert.match(JSON.stringify(calls[0]), /split/);
   assert.match(JSON.stringify(calls[1]), /split/);
   assert.equal(slot.inspection.sidebarNavigationCalls.length, 0);
 });

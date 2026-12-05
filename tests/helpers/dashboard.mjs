@@ -21,7 +21,7 @@ export function mount({ connected = false, launcher = [], threads = [], hiddenId
     composer,
     sidebarDraftThreadIds: draftThreadIds,
     // Pages have no sidebar navigation context in BB. Only the bridge above does.
-    sdk: { subscribe: () => () => {}, ...sdk },
+    sdk: { subscribe: () => () => {}, system: { version: async () => ({ currentVersion: "0.50.1" }) }, ...sdk },
     rpc: {
       snapshot: () => structuredClone(snapshot),
       results_v1_list: () => ({ items: [], total: 0, nextOffset: null }),

@@ -12,7 +12,7 @@ function readApplicationMode(): ApplicationMode {
     return "";
   }, "");
   if (saved) return saved;
-  return readStored(internalSplitKey, raw => raw === true ? "split" : "native", "native");
+  return readStored(internalSplitKey, raw => raw === false ? "native" : "split", "split");
 }
 
 /** Browser-local application layout and its split or accordion presentation mode. */
@@ -29,6 +29,14 @@ export function useAppSplit() {
       else if (appSplit.appIds.length === 0) setAppSplit(readAppSplit());
       writeStored(applicationModeKey, mode);
       writeStored(internalSplitKey, mode !== "native");
+    },
+    syncHostApps(ids: string[]) {
+      setAppSplit(previous => {
+        let next = previous;
+        for (const id of previous.appIds) if (!ids.includes(id)) next = closeAppLayout(next, id);
+        for (const id of ids) if (!next.appIds.includes(id)) next = openAppLayout(next, id);
+        return next;
+      });
     },
     openApp(id: string) {
       setAppSplit(previous => openAppLayout(previous, id));

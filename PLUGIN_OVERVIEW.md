@@ -10,7 +10,7 @@ Keep ongoing conversations, project activity and application shortcuts within re
 - Connect personal conversations outside projects through the Common threads option.
 - Browse recent project history, switch conversations with bottom tabs and hide tabs without a delayed placeholder.
 - Return to the last selected conversation in each project during the same browser-tab session.
-- Open application shortcuts in the workspace, in BB's native split or in a resizable BBDesk column. Choose the split mode in Catalog → More settings and drag an app header to reposition its column.
+- Click an application name for BB's native split, or its Split button for the layout selected in Catalog → More settings: columns (the default), accordion or BB split. On BB 0.51+, internal applications use native panes and share the eight-pane limit.
 - Collapse and resize the application panel, with its layout remembered in your browser.
 - Use English by default or select Russian in BBDesk's native plugin settings.
 
@@ -26,10 +26,10 @@ The pool holds up to 50 conversations, including unavailable entries. Submitting
 
 Activity tracking continues while BBDesk is closed. Completed results stay until hidden; fresh activity brings a hidden conversation back. Hiding a tab never archives or deletes its thread. Delegated agents appear through activity indicators without retaining completed subagent rows.
 
-Activity snapshots show the last confirmed state while refresh runs in the background. Before the first complete pass, the synchronization timestamp is empty. Saving project or application preferences confirms the saved settings independently of activity refresh; a later synchronization error does not undo them.
+Activity snapshots show confirmed state during background refresh. Saving preferences is independent of activity refresh; a later synchronization error does not undo them.
 
 Select BBDesk under Settings → Appearance → Navigation if another navigation provider is pinned. The provider preserves BB's original rail and supplies the launcher's registered screens and native actions.
 
 ## Requirements
 
-Requires BB >=0.48 and Plugin SDK >=0.6.94 <0.7.0. The plugin uses experimental BB APIs; not every host version in the declared range has been tested. First installation needs internet access for dependencies and build tools. No separate external service, account or API key is required.
+Requires BB >=0.48 and Plugin SDK >=0.6.157 <0.7.0. The plugin uses experimental BB APIs; not every host version in the declared range has been tested. First installation needs internet access for dependencies and build tools. No separate external service, account or API key is required.

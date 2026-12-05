@@ -9,7 +9,7 @@ import type { ApplicationMode } from "../hooks/use-app-split";
 /** The configured applications in the left panel, reorderable by dragging. */
 export function LauncherList({ entries, apps, applicationMode, tr, onOpen, onOpenAlongside, onReorder }: {
   entries: DashboardConfig["launcher"] | null; apps: readonly ExperimentalSidebarNavigationItem[]; applicationMode: ApplicationMode; tr: Translator;
-  onOpen: (id: string) => void; onOpenAlongside: (id: string, item: ExperimentalSidebarNavigationItem | undefined) => void;
+  onOpen: (id: string) => void; onOpenAlongside: (id: string) => void;
   onReorder: (id: string, targetId: string, after: boolean) => void;
 }) {
   const [drop, setDrop] = useState<{ id: string; after: boolean } | null>(null);
@@ -46,7 +46,7 @@ export function LauncherList({ entries, apps, applicationMode, tr, onOpen, onOpe
         {item ? <NavigationIcon icon={item.icon} className="db-icon"/> : <Icon name="AppWindow" className="db-icon"/>}<span className="db-launch-label">{entry.label}{unavailable && <small>{tr("unavailable")}</small>}</span>
       </button>
       <button type="button" className="db-launch-split" draggable={false} disabled={unavailable} title={applicationMode !== "native" ? tr("openAlongside", { name: entry.label }) : tr("splitHelp")} aria-label={tr("openAlongside", { name: entry.label })}
-        onClick={() => onOpenAlongside(entry.id, item)}><Icon name="Columns2" className="db-icon"/></button>
+        onClick={() => onOpenAlongside(entry.id)}><Icon name="Columns2" className="db-icon"/></button>
     </div>;
   })}</div>;
 }
