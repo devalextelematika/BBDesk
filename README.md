@@ -99,6 +99,8 @@ Project navigation stays on one row. Projects, Common threads and Shared pool th
 
 One small settings button on the right of the top toolbar opens Catalog. **Projects** and **Applications** each provide a searchable compact list. Connected entries are green with a checked checkbox. Click the checkbox or its label to connect or disconnect immediately, without opening an entry or closing settings. **More settings** contains application layout, provider quota dock and background-thread visibility preferences.
 
+When BB Harness is in use, the provider quota dock also shows its model usage on the BB server's computer for the last seven days: a token count when collapsed, a summary row under **All**, and tokens and cost per provider and model when Harness is selected. Harness has no quota bars; costs it calculates itself are marked with ≈.
+
 For background threads, enable **Show background threads only when attention is needed** and enter title substrings, one per line. The list saves when you leave the field. Matching ignores case and applies to new threads in all connected projects after enabling. During work, matching threads appear in activity indicators without project tabs. Errors and requests for your input bring them into the project until successful completion, when they disappear automatically. The original threads remain in BB; disabling the setting keeps the list.
 
 There are no duplicate selected lists, reorder controls, application opening actions, label editors or Undo controls in settings. Reorder projects and applications directly in their panels. **Done** closes Catalog; there is no separate save step. Common threads and Shared pool remain checkboxes in the Projects tab.

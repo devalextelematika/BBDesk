@@ -8,6 +8,7 @@ import { createActivitySync, type ActivitySyncWork } from "./activity-sync";
 import { createResultsService } from "./results-service";
 import { registerResultsInterfaces } from "./results-interfaces";
 import { resultCapabilities } from "./results-contract";
+import { createHarnessUsageReader, harnessDatabasePath } from "./harness-usage-source";
 import { automaticProgressSetting, defaultProgressInstructions, progressInstructionSetting } from "./automatic-progress";
 
 // Keep the original source exports for existing SDK consumers.
@@ -183,6 +184,10 @@ export default async function plugin(bb: BbPluginApi) {
     publish();
     return { restored: true };
   }
+  const harnessUsage = createHarnessUsageReader({
+    path: () => harnessDatabasePath(bb.server.experimental_dataDir),
+    log: message => bb.log.warn(message),
+  });
   bb.rpc.register(rpcContract, {
     automatic_progress_set: async ({ enabled }) => ({ enabled: (await settings.experimental_set({ automaticProgress: enabled })).automaticProgress }),
     progress_instructions_set: async ({ text }) => ({ text: (await settings.experimental_set({ progressInstructions: text || null })).progressInstructions }),
@@ -201,6 +206,7 @@ export default async function plugin(bb: BbPluginApi) {
       return results.remove(input.projectId, { kind: "plugin", id: caller.pluginId, label: caller.pluginId }, input.key, input.expectedVersion);
     },
     results_v1_dismiss: ({ projectId, id, expectedVersion }) => results.dismiss(projectId, id, expectedVersion),
+    harness_usage_v1: range => harnessUsage.read(range),
     snapshot: () => serial(async () => {
       // Read confirmed state without awaiting SDK history. The activity service runs
       // full passes at start, on reconnect and every minute, and retries failures

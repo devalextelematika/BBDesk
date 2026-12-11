@@ -1,6 +1,6 @@
 # RPC compatibility
 
-BBDesk keeps the six existing RPC methods. The contract lives in `contracts.ts`; `server.ts` continues to export `rpcContract` and the `DashboardConfig` type. `catalog-config.ts` continues to export the catalog schema and types. Plugin identity, routes and storage keys are unchanged.
+BBDesk keeps the six original catalog and tracking RPC methods listed below; results, progress and Harness usage methods are additive. The contract lives in `contracts.ts`; `server.ts` continues to export `rpcContract` and the `DashboardConfig` type. `catalog-config.ts` continues to export the catalog schema and types. Plugin identity, routes and storage keys are unchanged.
 
 ## Method inventory
 
@@ -12,6 +12,7 @@ BBDesk keeps the six existing RPC methods. The contract lives in `contracts.ts`;
 | `catalog_change` | Catalog membership/pool controls and project/application reordering | Changes one entry or the Shared Pool flag against the latest confirmed configuration. |
 | `thread_hide` | Working conversation tabs | Changes dashboard tracking only. On success returns hidden:true and an undoToken; no native archive/delete/stop action is issued. |
 | `thread_restore` | No current UI caller | Restores dashboard tracking using the current token and existing eligibility checks. It remains supported without reintroducing the old timed Undo tab. |
+| `harness_usage_v1` | Provider quota dock, BB Harness group | Additive. Input `{ from, to }` in epoch milliseconds, `to > from`, at most 31 days. Returns `status` (`ok`, `no_database`, `unsupported_schema`, `error`), `generatedAt`, `historyStartsAt` and per-provider, per-model token, cache-read and cost aggregates. Reads the BB server computer's Harness database read-only; never returns message content. |
 
 All methods have backend contract tests. The absence of a current UI caller does not establish that external clients do not use a method. The caller inventory covers this source tree; workspace-only instrumentation and historical verification copies do not prove which clients are currently installed. Remote scripts, other plugins and other clients cannot be exhaustively enumerated from the repository.
 
