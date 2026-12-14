@@ -4,6 +4,14 @@ Your BB projects, chats and applications in one workspace.
 
 BBDesk combines an application launcher, project tabs and live activity indicators. Embedded chat and new-thread creation use BB's native components.
 
+## What's new in 0.1.19
+
+- **Harness usage:** View seven-day token totals and per-provider/model tokens and costs in the quota dock. Estimated costs are marked with ≈.
+- **Persistent thread pins:** Keep project threads visible across synchronization and restarts, with blue indicators and protection from hiding until unpinned. Shared pool membership remains independent.
+- **Grouped activity:** Title-bar indicators follow project-tab order and are separated by project, with Common threads last.
+
+See the [0.1.19 release notes](docs/releases/v0.1.19.md).
+
 ## What's new in 0.1.18
 
 - **Native applications:** On BB 0.51+, BBDesk columns and accordion layouts use native BB panes and preserve the mounted application's input. Older BB versions retain embedded frames.
