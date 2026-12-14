@@ -21,6 +21,7 @@ export interface TrackedThread {
   id: string;
   projectId: string;
   visible: boolean;
+  pinned?: boolean;
   latestAttentionAt: number;
   hiddenAttentionAt: number;
   backgroundMatched?: boolean;
@@ -74,6 +75,7 @@ export function isFinishedSubagent(t: Activity): boolean {
   return isSubagent(t) && !hasWork(t) && !hasThreadFailure(t);
 }
 export function reconcileThread(previous: TrackedThread | undefined, t: Activity, connectedAt: number, rules?: BackgroundRules): TrackedThread | undefined {
+  if (previous?.pinned) return { ...previous, projectId: t.projectId, visible: true, latestAttentionAt: t.latestAttentionAt };
   const background = backgroundState(t, previous, rules);
   if (background.matched) return {
     id: t.id, projectId: t.projectId, visible: background.exposed,
@@ -95,6 +97,7 @@ export function reconcileThread(previous: TrackedThread | undefined, t: Activity
   };
 }
 export function hideThread(previous: TrackedThread, current: Activity): TrackedThread {
+  if (previous.pinned) throw new Error("DASHBOARD_THREAD_PINNED");
   if (hasWork(current)) throw new Error("DASHBOARD_THREAD_BUSY");
   return { ...previous, visible: false, latestAttentionAt: current.latestAttentionAt, hiddenAttentionAt: current.latestAttentionAt };
 }

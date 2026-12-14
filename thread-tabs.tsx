@@ -1,5 +1,5 @@
-import { useEffect, useLayoutEffect, useRef, useState, type DragEvent, type ReactNode } from "react";
-import { ThreadIndicator } from "./components/thread-indicator";
+import { useContext, useEffect, useLayoutEffect, useRef, useState, type DragEvent, type ReactNode } from "react";
+import { ThreadIndicator, ThreadPins } from "./components/thread-indicator";
 import { useTranslation } from "./use-translation";
 import { Icon } from "./components/ui/icon";
 import { startThreadDrag } from "./split-layout";
@@ -9,13 +9,14 @@ export interface ThreadTab { id: string; createdAt?: number | null; title: strin
 
 import { compareThreadCreation } from "./workspace-selectors";
 
-export function ThreadTabs({ threads, projectId, splitIds, onOpenBeside, activeId, onSelect, onHide, saving, leadingAction, children, poolIds = [], onTogglePool, preserveOrder = false, threadsLabel, poolRemoval = false, onReorder }: {
+export function ThreadTabs({ threads, projectId, splitIds, onOpenBeside, activeId, onSelect, onHide, saving, leadingAction, children, onTogglePin, onRemoveFromPool, preserveOrder = false, threadsLabel, onReorder }: {
   projectId: string; splitIds: string[]; onOpenBeside: (id: string) => void;
   threads: ThreadTab[]; activeId: string | null; onSelect: (id: string) => void; onHide: (id: string) => Promise<boolean>; saving: boolean; leadingAction?: ReactNode; children?: ReactNode;
-  poolIds?: string[]; onTogglePool?: (threadId: string, projectId: string) => void; preserveOrder?: boolean; threadsLabel?: string; poolRemoval?: boolean;
+  onTogglePin?: (id: string) => void; onRemoveFromPool?: (id: string) => void; preserveOrder?: boolean; threadsLabel?: string;
   onReorder?: (threadId: string, targetId: string, after: boolean) => void;
 }) {
   const { t: tr } = useTranslation();
+  const pins = useContext(ThreadPins);
   const root = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const width = useElementWidth(root);
@@ -37,7 +38,7 @@ export function ThreadTabs({ threads, projectId, splitIds, onOpenBeside, activeI
     setRestoreFocus(false);
   }, [restoreFocus, threads]);
   function hideControl(thread: ThreadTab) {
-    return thread.canHide && <button type="button" className="db-thread-hide" disabled={saving}
+    return thread.canHide && <button type="button" className="db-thread-hide" disabled={saving || pins.get(thread.id)?.pinned}
       title={tr("hideThread", { name: thread.title })} aria-label={tr("hideThread", { name: thread.title })}
       onClick={async () => {
         if (await onHide(thread.id)) setRestoreFocus(true);
@@ -77,12 +78,17 @@ export function ThreadTabs({ threads, projectId, splitIds, onOpenBeside, activeI
       },
     };
   }
-  function poolControl(thread: ThreadTab) {
-    if (!onTogglePool) return null;
-    const pinned = poolIds.includes(thread.id);
-    const label = tr(pinned ? "removeFromPool" : "addToPool", { name: thread.title });
-    return <button type="button" className={poolRemoval ? "db-thread-hide" : "db-thread-pin"} aria-pressed={poolRemoval ? undefined : pinned} title={label} aria-label={label}
-      onClick={() => onTogglePool(thread.id, thread.projectId || projectId)}><Icon name={poolRemoval ? "X" : "Pin"} className="db-icon"/></button>;
+  function threadControl(thread: ThreadTab) {
+    if (onRemoveFromPool) {
+      const label = tr("removeFromPool", { name: thread.title });
+      return <button type="button" className="db-thread-hide" title={label} aria-label={label}
+        onClick={() => onRemoveFromPool(thread.id)}><Icon name="X" className="db-icon"/></button>;
+    }
+    if (!onTogglePin) return null;
+    const pinned = !!pins.get(thread.id)?.pinned;
+    const label = tr(pinned ? "unpinThread" : "pinThread", { name: thread.title });
+    return <button type="button" className="db-thread-pin" disabled={saving} aria-pressed={pinned} title={label} aria-label={label}
+      onClick={() => onTogglePin(thread.id)}><Icon name="Pin" className="db-icon"/></button>;
   }
   useEffect(() => {
     if (!open) return;
@@ -90,7 +96,7 @@ export function ThreadTabs({ threads, projectId, splitIds, onOpenBeside, activeI
     document.addEventListener("pointerdown", close);
     return () => document.removeEventListener("pointerdown", close);
   }, [open]);
-  const capacity = width ? Math.max(1, Math.floor((width - 132 - (leadingAction ? 36 : 0)) / (onTogglePool ? 194 : 168))) : threads.length;
+  const capacity = width ? Math.max(1, Math.floor((width - 132 - (leadingAction ? 36 : 0)) / (onTogglePin || onRemoveFromPool ? 194 : 168))) : threads.length;
   const visible = threads.slice(0, capacity);
   const selected = threads.find(thread => thread.id === activeId);
   if (selected && !visible.includes(selected) && visible.length) visible[visible.length - 1] = selected;
@@ -114,7 +120,7 @@ export function ThreadTabs({ threads, projectId, splitIds, onOpenBeside, activeI
           if (next < 0) return;
           event.preventDefault(); choose(visible[next]!.id);
           root.current?.querySelectorAll<HTMLButtonElement>('[role="tab"]')[next]?.focus();
-        }}><ThreadIndicator tone={thread.tone}/><span className="db-thread-tab-title">{thread.caption ? `${thread.caption} · ${thread.title}` : thread.title}</span>{splitIds.length > 1 && splitIds.includes(thread.id) && <Icon name="Columns2" className="db-split-mark"/>}</button>{poolControl(thread)}{hideControl(thread)}</div>)}
+        }}><ThreadIndicator threadId={thread.id} tone={thread.tone}/><span className="db-thread-tab-title">{thread.caption ? `${thread.caption} · ${thread.title}` : thread.title}</span>{splitIds.length > 1 && splitIds.includes(thread.id) && <Icon name="Columns2" className="db-split-mark"/>}</button>{threadControl(thread)}{hideControl(thread)}</div>)}
     </div>
     {overflow.length > 0 && <button type="button" className="db-thread-more" ref={trigger} aria-expanded={open}
       aria-controls="db-thread-overflow" onClick={() => setOpen(!open)}>{tr("moreThreads", { count: overflow.length })}</button>}
@@ -124,8 +130,8 @@ export function ThreadTabs({ threads, projectId, splitIds, onOpenBeside, activeI
         <div className="db-thread-overflow-item" key={thread.id} data-drop={drop?.id === thread.id ? drop.after ? "after" : "before" : undefined} {...reorderTarget(thread.id, true)}><button type="button" draggable onDragStart={event => beginThreadDrag(event, thread)} onDragEnd={endThreadDrag}
           onKeyDown={event => { if (event.altKey && event.key === "Enter") { event.preventDefault(); onOpenBeside(thread.id); setOpen(false); } }}
           onClick={() => { choose(thread.id); trigger.current?.focus(); }} title={`${thread.detail} · ${tr("splitDragHelp")}${onReorder ? ` · ${tr("poolReorderHelp")}` : ""}`}>
-          <ThreadIndicator tone={thread.tone}/><span className="db-thread-tab-title">{thread.caption ? `${thread.caption} · ${thread.title}` : thread.title}</span><small>{thread.status}</small>
-        </button>{poolControl(thread)}{hideControl(thread)}</div>)}</div>
+          <ThreadIndicator threadId={thread.id} tone={thread.tone}/><span className="db-thread-tab-title">{thread.caption ? `${thread.caption} · ${thread.title}` : thread.title}</span><small>{thread.status}</small>
+        </button>{threadControl(thread)}{hideControl(thread)}</div>)}</div>
     </section>}
   </div>;
 }

@@ -1,6 +1,6 @@
 # RPC compatibility
 
-BBDesk keeps the six original catalog and tracking RPC methods listed below; results, progress and Harness usage methods are additive. The contract lives in `contracts.ts`; `server.ts` continues to export `rpcContract` and the `DashboardConfig` type. `catalog-config.ts` continues to export the catalog schema and types. Plugin identity, routes and storage keys are unchanged.
+BBDesk keeps the six original catalog and tracking RPC methods listed below; thread pinning, results, progress and Harness usage methods are additive. The contract lives in `contracts.ts`; `server.ts` continues to export `rpcContract` and the `DashboardConfig` type. `catalog-config.ts` continues to export the catalog schema and types. Plugin identity, routes and storage keys are unchanged.
 
 ## Method inventory
 
@@ -11,6 +11,7 @@ BBDesk keeps the six original catalog and tracking RPC methods listed below; res
 | `launcher_set` | No current UI caller | Replaces the whole application list atomically. Duplicate IDs retain first occurrence order and the last label. |
 | `catalog_change` | Catalog membership/pool controls and project/application reordering | Changes one entry or the Shared Pool flag against the latest confirmed configuration. |
 | `thread_hide` | Working conversation tabs | Changes dashboard tracking only. On success returns hidden:true and an undoToken; no native archive/delete/stop action is issued. |
+| `thread_pin` | Project conversation tabs and history | Additive. Input `{ threadId, pinned }`; returns `{ pinned }`. Validates that the thread is available in an enabled project. Stores the optional `pinned` tracking field on the server and makes pinned threads visible. Pinned threads cannot be hidden; `thread_hide` returns `{ hidden: false }` until unpinned. Shared Pool membership is independent and remains browser-local. |
 | `thread_restore` | No current UI caller | Restores dashboard tracking using the current token and existing eligibility checks. It remains supported without reintroducing the old timed Undo tab. |
 | `harness_usage_v1` | Provider quota dock, BB Harness group | Additive. Input `{ from, to }` in epoch milliseconds, `to > from`, at most 31 days. Returns `status` (`ok`, `no_database`, `unsupported_schema`, `error`), `generatedAt`, `historyStartsAt` and per-provider, per-model token, cache-read and cost aggregates. Reads the BB server computer's Harness database read-only; never returns message content. |
 

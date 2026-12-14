@@ -3,13 +3,14 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { thread, project } from '../helpers/factories.mjs';
 const { reconcileThread, sidebarActivity, matchesBackground } = await import('../../state.ts');
-const { createWorkspaceModel, selectProjectWorkspace, projectEntryThread } = await import('../../workspace-selectors.ts');
+const { createWorkspaceModel, selectProjectTabs, selectProjectWorkspace, projectEntryThread } = await import('../../workspace-selectors.ts');
 const { configSchema, catalogChangeSchema } = await import('../../contracts.ts');
 const { changeCatalog } = await import('../../catalog-config.ts');
 const rules = { enabled: true, substrings: ['worker', 'ПРОВЕРКА'], since: 1000 };
 const config = { projects: [{ id: 'p1', enabled: true, connectedAt: 1 }], launcher: [], sharedPool: true, backgroundThreads: rules };
 const row = changes => thread('bg', 'p1', 'Nightly WORKER', { createdAt: 1100, status: 'active', ...changes });
 const model = (threads, tracked = [], opened = null) => createWorkspaceModel({ threads, projects: [project], config, tracked, drafts: new Set(['bg']), opened });
+const indicators = m => selectProjectTabs(m, key => key).flatMap(project => project.states);
 const view = m => selectProjectWorkspace(m, 'p1', undefined, { opened: m.current?.id ?? null, historyOpened: null, pendingCreated: null });
 
 test('background matching is literal, case insensitive, any-line and limited to new threads', () => {
@@ -23,7 +24,7 @@ test('background matching is literal, case insensitive, any-line and limited to 
 
 test('working background thread has an indicator and count without a project tab or auto-selection', () => {
   const m = model([row()]);
-  assert.equal(m.indicators.length, 1); assert.equal(m.runningCount, 1);
+  assert.equal(indicators(m).length, 1); assert.equal(m.runningCount, 1);
   assert.equal(view(m).rows.length, 0); assert.equal(projectEntryThread(m, 'p1'), undefined);
   assert.equal(view(model([row()], [], 'bg')).displayed.id, 'bg');
 });
@@ -36,7 +37,7 @@ test('errors and interactions show background threads; retries stay visible unti
     const m = model([t], [tracked], 'bg');
     const finished = t.status === 'idle';
     assert.equal(view(m).rows.length, changes.hasPendingInteraction || t.status === 'error' || tracked.backgroundExposed ? 1 : 0);
-    assert.equal(m.indicators.length, finished ? 0 : 1);
+    assert.equal(indicators(m).length, finished ? 0 : 1);
     if (finished) {
       assert.equal(m.current, undefined); assert.equal(view(m).history.length, 0);
       assert.equal(m.conversationsByProject.get('p1').size, 0);

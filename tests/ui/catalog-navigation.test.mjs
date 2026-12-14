@@ -390,8 +390,13 @@ test("dragging a project tab onto another reorders projects through catalog_chan
     { ...project, id: "p2", name: "Второй" },
     { ...project, id: "p3", name: "Третий" },
   ];
-  const slot = mount({ connected: true, projects });
+  const slot = mount({ connected: true, projects, threads: [
+    thread("a", "p3", "А"), thread("z", "p1", "Я"), thread("b", "p1", "Б"),
+  ] });
   await slot.findByRole("tab", { name: /Третий/ });
+  const groups = () => [...slot.container.querySelectorAll(".db-indicator-group")].map(group =>
+    [...group.querySelectorAll(".db-thread-indicator")].map(button => button.dataset.threadId));
+  assert.deepEqual(groups(), [["b", "z"], ["a"]]);
   const dataTransfer = { setData() {}, effectAllowed: "", dropEffect: "" };
   const wrap = id => slot.container.querySelector(`#db-project-tab-${id}`).closest(".db-project-tab-wrap");
   const tab = id => slot.container.querySelector(`#db-project-tab-${id}`);
@@ -402,6 +407,7 @@ test("dragging a project tab onto another reorders projects through catalog_chan
   assert.equal(wrap("p3").getAttribute("data-drop"), "after");
   dragFire(wrap("p3"), "drop", { clientX: 10_000 }, dataTransfer);
   await waitFor(() => assert.deepEqual(order(), ["p2", "p3", "p1"]));
+  assert.deepEqual(groups(), [["a"], ["b", "z"]]);
   assert.ok(slot.inspection.rpcCalls.some(call => call.method === "catalog_change"
     && call.input.type === "move" && call.input.kind === "project" && call.input.id === "p1" && call.input.targetId === "p3" && call.input.after === true));
   assert.ok([...slot.container.querySelectorAll('[role="status"]')].some(el => el.textContent === "Порядок обновлён."));

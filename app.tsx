@@ -11,11 +11,11 @@ import { ApplicationWorkspace, EmbeddedLaunch, embeddedTarget } from "./componen
 import { Catalog } from "./catalog";
 import type { CatalogChange } from "./catalog-config";
 import { Icon } from "./components/ui/icon";
-import { ThreadIndicator } from "./components/thread-indicator";
+import { ThreadIndicator, ThreadPins } from "./components/thread-indicator";
 import { LauncherList } from "./components/launcher-list";
 import { ProviderUsageDock } from "./components/provider-usage-dock";
 import { readStored, writeStored } from "./browser-storage";
-import { ProjectTabs } from "./project-tabs";
+import { orderedIndicators, ProjectTabs } from "./project-tabs";
 import { sharedPoolComposer, selectionFields } from "./workspace-transitions";
 import { useWorkspace } from "./hooks/use-workspace";
 import { useWorkspaceSync } from "./hooks/use-workspace-sync";
@@ -40,7 +40,7 @@ import { projectWorkspaceView, sharedPoolWorkspaceView } from "./workspace-view-
 import { trapTab, useElementWidth } from "./dom-utils";
 import "./styles.css";
 import { useDashboardSnapshot } from "./hooks/use-dashboard-snapshot";
-import { createWorkspaceModel, statusOf, namedProject, selectActiveProject, selectProjectTabs, selectProjectWorkspace, selectPoolWorkspace, type Thread } from "./workspace-selectors";
+import { createWorkspaceModel, namedProject, selectActiveProject, selectProjectTabs, selectProjectWorkspace, selectPoolWorkspace, type Thread } from "./workspace-selectors";
 
 function Empty({ children }: { children: ReactNode }) { return <div className="db-empty" role="status">{children}</div>; }
 function ConnectionWarning() {
@@ -157,7 +157,7 @@ function DashboardPage({ headerSlot, mobileComposing }: { headerSlot: HTMLElemen
   const workspace = createWorkspaceModel({ threads: completionThreads, projects: live.projects, config, tracked: data?.tracked, drafts, opened });
   const { connected, runningCount, attentionCount } = workspace;
   const activeProject = selectActiveProject(workspace, workspaceState.projectId);
-  const { saving, hide, spawnProject, spawnPool } = useWorkspaceActions(controller, workspace, snapshot, sdk, tr);
+  const { saving, togglePin, hide, spawnProject, spawnPool } = useWorkspaceActions(controller, workspace, snapshot, sdk, tr);
   // Recover selections, drop stale columns and pins, enter the active project and
   // remember its conversation: see syncWorkspace in workspace-transitions.ts.
   useWorkspaceSync(controller, { workspace, liveReady: live.status === "ready", dataReady: !!data, poolEnabled: sharedPoolEnabled,
@@ -174,10 +174,6 @@ function DashboardPage({ headerSlot, mobileComposing }: { headerSlot: HTMLElemen
   function showSharedPool() {
     setHistoryProject(null); setSettings(false);
     dispatch({ type: "pool.show" });
-  }
-  function togglePool(projectId: string, threadId: string) {
-    if (getState().pool.entries.some(entry => entry.threadId === threadId)) dispatch({ type: "pool.remove", id: threadId });
-    else pinPoolThread(projectId, threadId);
   }
   function pinPoolThread(projectId: string, threadId: string, target?: string, after = true) {
     if (eligiblePoolThread(projectId, threadId)) dispatch({ type: "pool.pin", entry: { projectId, threadId }, target, after });
@@ -297,16 +293,21 @@ function DashboardPage({ headerSlot, mobileComposing }: { headerSlot: HTMLElemen
     hidden={mobileComposing} style={{ visibility: languageLoading ? "hidden" : undefined }}>
     <button ref={launcherPanel.toggle} type="button" className="db-icon-btn db-launcher-toggle" title={launcherPanel.open ? tr("hideApps") : tr("showApps")} aria-label={launcherPanel.open ? tr("hideApps") : tr("showApps")} aria-expanded={launcherPanel.open} aria-controls={launcherPanel.panelId} onClick={launcherPanel.toggleOpen}><Icon name={launcherPanel.open ? "PanelLeftClose" : "PanelLeftOpen"} className="db-icon"/></button>
     <div className="db-thread-indicators" role="group" aria-label={tr("activitySummary", { working: runningCount, attention: attentionCount })}>
-      {workspace.indicators.map(t => {
-        const state = statusOf(t, tr);
-        const label = `${projectName(t.projectId)} · ${t.displayTitle}: ${state.text}`;
-        return <button key={t.id} type="button" className="db-thread-indicator" data-thread-id={t.id} title={label} aria-label={label} aria-pressed={sharedPool.open ? sharedPool.active === t.id : opened === t.id} onClick={() => openThread(t)}><ThreadIndicator tone={state.tone} subagent={isSubagent(t)}/></button>;
-      })}
+      {projectTabs.filter(project => project.states.length > 0).map(project =>
+        <div key={project.id} className="db-indicator-group" role="group" aria-label={project.name}>
+          {orderedIndicators(project.states).map(state => {
+            const label = `${project.name} · ${state.title}: ${state.text}`;
+            const thread = workspace.threadsByProjectId.get(project.id)!.get(state.id)!;
+            return <button key={state.id} type="button" className="db-thread-indicator" data-thread-id={state.id}
+              title={label} aria-label={label} aria-pressed={(sharedPool.open ? sharedPool.active : opened) === state.id}
+              onClick={() => openThread(thread)}><ThreadIndicator threadId={state.id} tone={state.tone} subagent={state.subagent}/></button>;
+          })}
+        </div>)}
     </div>
     <SmallButton label={tr("workspaceSettings")} icon="Settings2" disabled={!data || saving} onClick={openSettings}/>
     {!headerSlot && statusNotice}
   </Header>;
-  return <div ref={launcherPanel.root} className={`db-root${launcherPanel.resizing ? " db-resizing" : ""}`} lang={language} aria-busy={languageLoading || undefined} style={{ ...launcherPanel.style, visibility: languageLoading ? "hidden" : undefined }} onKeyDown={event => {
+  return <ThreadPins.Provider value={workspace.trackedById}><div ref={launcherPanel.root} className={`db-root${launcherPanel.resizing ? " db-resizing" : ""}`} lang={language} aria-busy={languageLoading || undefined} style={{ ...launcherPanel.style, visibility: languageLoading ? "hidden" : undefined }} onKeyDown={event => {
     if (event.defaultPrevented) return;
     if (event.key === "Escape") {
       if (settings) { event.preventDefault(); event.stopPropagation(); setSettings(false); return; }
@@ -367,20 +368,20 @@ function DashboardPage({ headerSlot, mobileComposing }: { headerSlot: HTMLElemen
           model={sharedPoolWorkspaceView(pool, { active: sharedPool.active, sizes: sharedPool.sizes, creating: creating === sharedPoolComposer, saving, drafts })}
           tr={tr} drop={{ onDragOver: allowPoolDrop, onDrop: dropOnPool }}
           actions={{ create: createInPool, closeCreate: () => dispatch({ type: "create.close" }), submit: spawnPool,
-            activate: id => dispatch({ type: "pool.activate", id }), remove: id => dispatch({ type: "pool.remove", id }), toggle: togglePool, add: pinPoolThread,
+            activate: id => dispatch({ type: "pool.activate", id }), remove: id => dispatch({ type: "pool.remove", id }), add: pinPoolThread,
             move: (id, targetId, after) => dispatch({ type: "pool.move", id, targetId, after }), resize: sizes => dispatch({ type: "pool.resize", sizes }) }}/>
         : connected.map(projectConfig => {
           const projectId = projectConfig.id;
           const selected = projectId === activeProject?.id ? selectProjectWorkspace(workspace, projectId, splitLayouts[projectId], { opened, historyOpened, pendingCreated }) : null;
           const model = selected ? projectWorkspaceView({ projectId, project: workspace.projectsById.get(projectId), selected, threadsById: workspace.byId, layout: splitLayouts[projectId], opened, historyOpened, creating,
-            historyExpanded: historyProject === projectId, compact: compactWorkspace, dragging: threadDragging, drafts, workingIds: workspace.workingIds, poolIds: sharedPool.entries.map(entry => entry.threadId), saving }, tr) : null;
+            historyExpanded: historyProject === projectId, compact: compactWorkspace, dragging: threadDragging, drafts, workingIds: workspace.workingIds, saving }, tr) : null;
           return <ProjectWorkspace key={projectId} projectId={projectId} model={model} tr={tr} historyRef={historyRef}
             actions={{ create: () => createInProject(projectId), closeCreate: () => dispatch({ type: "create.close" }), submit: request => spawnProject(projectId, request),
               open: id => { const thread = selected?.rows.find(row => row.id === id) ?? selected?.history.find(row => row.id === id); if (thread) openConversation(thread); },
               activate: id => { const thread = workspace.byId.get(id); if (thread) openConversation(thread); },
               toggle: id => { const thread = workspace.byId.get(id); if (thread) toggleThread(thread); },
               hide: id => { const thread = selected?.rows.find(row => row.id === id); return thread ? hide(thread) : Promise.resolve(false); },
-              add: addPane, closePane: removePane, resize: sizes => dispatch({ type: "pane.resize", projectId, sizes }), togglePool: id => togglePool(projectId, id),
+              add: addPane, closePane: removePane, resize: sizes => dispatch({ type: "pane.resize", projectId, sizes }), togglePin,
               history: open => { if (open) { historyOpener.current = document.activeElement as HTMLElement | null; setSettings(false); } setHistoryProject(open ? projectId : null); } }}/>
         })}
         </div>
@@ -395,7 +396,7 @@ function DashboardPage({ headerSlot, mobileComposing }: { headerSlot: HTMLElemen
     }} config={config} projects={live.projects} apps={apps} appsReady={!!navigation} projectsStatus={live.status}
       showQuotaDock={showQuotaDock} onQuotaDockVisibility={changeQuotaVisibility}
       opener={settingsOpener} change={changeCatalog} onClose={() => setSettings(false)}/>}
-  </div>;
+  </div></ThreadPins.Provider>;
 }
 function DashboardViewport() {
   const frame = useRef<HTMLDivElement>(null);

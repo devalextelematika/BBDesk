@@ -12,7 +12,7 @@ export const configSchema = z.object({
   sharedPool: z.boolean().default(true),
   backgroundThreads: z.object({ enabled: z.boolean(), substrings: z.array(z.string().trim().min(1).max(200)).max(100), since: z.number().nonnegative() }).optional(),
 });
-export const trackedSchema = z.object({ id, projectId: id, visible: z.boolean(), latestAttentionAt: z.number(), hiddenAttentionAt: z.number(), backgroundMatched: z.boolean().optional(), backgroundExposed: z.boolean().optional() });
+export const trackedSchema = z.object({ id, projectId: id, visible: z.boolean(), pinned: z.boolean().optional(), latestAttentionAt: z.number(), hiddenAttentionAt: z.number(), backgroundMatched: z.boolean().optional(), backgroundExposed: z.boolean().optional() });
 export type DashboardConfig = z.infer<typeof configSchema>;
 export type DashboardSnapshot = { config: DashboardConfig; tracked: z.infer<typeof trackedSchema>[]; syncError: string | null; syncedAt: number | null };
 
@@ -44,6 +44,7 @@ export const rpcContract = defineRpcContract({
   projects_set: { input: z.object({ ids: z.array(id).max(100), sharedPool: z.boolean().optional() }), output: configSchema },
   launcher_set: { input: z.object({ items: configSchema.shape.launcher }), output: configSchema },
   catalog_change: { input: catalogChangeSchema, output: configSchema },
+  thread_pin: { input: z.object({ threadId: id, pinned: z.boolean() }), output: z.object({ pinned: z.boolean() }) },
   thread_hide: { input: z.object({ threadId: id }), output: z.object({ hidden: z.boolean(), undoToken: z.string().optional() }) },
   thread_restore: { input: z.object({ threadId: id, undoToken: z.string().min(1).max(200) }), output: z.object({ restored: z.boolean() }) },
 });

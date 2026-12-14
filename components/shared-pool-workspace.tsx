@@ -14,7 +14,6 @@ import type { Translator } from "../i18n";
 export interface SharedPoolWorkspaceActions {
   create(): void; closeCreate(): void; submit: NewThreadComposerProps["onSubmit"];
   activate(id: string): void; remove(id: string): void;
-  toggle(projectId: string, id: string): void;
   add(projectId: string, threadId: string, target?: string, after?: boolean): void;
   move(threadId: string, targetId: string, after: boolean): void;
   resize(sizes: Record<string, number>): void;
@@ -34,13 +33,13 @@ export function SharedPoolWorkspace({ model, actions, drop, tr }: {
           const row = model.rows.get(id)!;
           return <div className="db-thread" key={id}>
             <div className="db-thread-line" data-tone={row.state?.tone ?? "unknown"}><button type="button" className="db-thread-open" title={row.heading} aria-expanded="true" aria-controls={`chat-${id}`} onClick={() => actions.activate(id)}>
-              <ThreadIndicator tone={row.state?.tone ?? "unknown"}/><span className="db-thread-text"><span className="db-thread-project">{row.caption}</span><span className="db-thread-title">{row.title}{row.draft && tr("draftSuffix")}</span></span>{row.state && <span className={`db-state ${row.state.tone}`}>{row.state.text}</span>}
+              <ThreadIndicator threadId={row.id} tone={row.state?.tone ?? "unknown"}/><span className="db-thread-text"><span className="db-thread-project">{row.caption}</span><span className="db-thread-title">{row.title}{row.draft && tr("draftSuffix")}</span></span>{row.state && <span className={`db-state ${row.state.tone}`}>{row.state.text}</span>}
             </button><SmallButton label={tr("removeFromPool", { name: row.title })} icon="X" onClick={() => actions.remove(id)}/></div>
             {row.available ? <div className="db-chat" id={`chat-${id}`}><ExpandedChat threadId={id}/></div> : <div className="db-project-empty">{tr("projectAccessHelp")}</div>}
           </div>;
         }}/> : <div className="db-project-empty">{tr("sharedPoolEmpty")}</div>)}
     </div>
-    <ThreadTabs projectId="" preserveOrder poolRemoval onReorder={actions.move} threadsLabel={tr("sharedPoolThreads")} splitIds={model.ids} poolIds={model.ids} onTogglePool={(id, projectId) => actions.toggle(projectId, id)} onOpenBeside={actions.activate} activeId={model.selectedId} saving={model.saving} onHide={async () => false} onSelect={actions.activate} threads={model.tabs}
+    <ThreadTabs projectId="" preserveOrder onRemoveFromPool={actions.remove} onReorder={actions.move} threadsLabel={tr("sharedPoolThreads")} splitIds={model.ids} onOpenBeside={actions.activate} activeId={model.selectedId} saving={model.saving} onHide={async () => false} onSelect={actions.activate} threads={model.tabs}
       leadingAction={<button type="button" className="db-thread-create db-icon-btn" title={tr("newThreadTitle", { name: tr("sharedPool") })} aria-label={tr("newThreadInPool")} onClick={actions.create}><Icon name="Plus" className="db-icon"/></button>}/>
   </section>;
 }

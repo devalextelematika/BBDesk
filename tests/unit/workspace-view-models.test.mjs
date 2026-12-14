@@ -6,7 +6,7 @@ const { projectWorkspaceView, sharedPoolWorkspaceView } = await import('../../wo
 const { createWorkspaceModel, selectProjectWorkspace, selectPoolWorkspace } = await import('../../workspace-selectors.ts');
 const tr = key => key;
 const workspace = (threads, projects = [project]) => createWorkspaceModel({ threads, projects, config: { projects: [{ id: 'p1', enabled: true, connectedAt: 100 }], launcher: [], sharedPool: true }, tracked: [], drafts: new Set(), opened: null });
-const view = (m, changes = {}) => projectWorkspaceView({ projectId: 'p1', project, selected: selectProjectWorkspace(m, 'p1', undefined, { opened: 'a', historyOpened: null, pendingCreated: null }), threadsById: m.byId, opened: 'a', historyOpened: null, creating: null, historyExpanded: false, compact: false, dragging: false, drafts: new Set(), workingIds: m.workingIds, poolIds: [], saving: false, ...changes }, tr);
+const view = (m, changes = {}) => projectWorkspaceView({ projectId: 'p1', project, selected: selectProjectWorkspace(m, 'p1', undefined, { opened: 'a', historyOpened: null, pendingCreated: null }), threadsById: m.byId, opened: 'a', historyOpened: null, creating: null, historyExpanded: false, compact: false, dragging: false, drafts: new Set(), workingIds: m.workingIds, saving: false, ...changes }, tr);
 
 test('project presentation preserves separate header and tab metadata fallbacks and draft status', () => {
   const m = workspace([thread('a', 'p1', 'Authored title', { hasPendingInteraction: true, environment: null, host: null })]);

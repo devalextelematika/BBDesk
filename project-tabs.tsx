@@ -40,9 +40,13 @@ function providerMarks(states: ProjectTab["states"], providers: readonly KnownPr
   return marks;
 }
 
+export function orderedIndicators(states: ProjectTab["states"]) {
+  return [...states].sort((a, b) => a.id.localeCompare(b.id));
+}
+
 function ProjectFace({ name, states }: { name: string; states: ProjectTab["states"] }) {
   const directory = useProviders();
-  const ordered = [...states].sort((a, b) => a.id.localeCompare(b.id));
+  const ordered = orderedIndicators(states);
   const marks = providerMarks(ordered, directory.providers);
   return <>
     <span className="db-project-tab-identity">
@@ -55,7 +59,7 @@ function ProjectFace({ name, states }: { name: string; states: ProjectTab["state
     </span>
     {ordered.length > 0 && <span className="db-project-tab-states">
       {ordered.map(state =>
-        <ThreadIndicator key={state.id} tone={state.tone} subagent={state.subagent} title={`${state.title}: ${state.text}`}/>
+        <ThreadIndicator key={state.id} threadId={state.id} tone={state.tone} subagent={state.subagent} title={`${state.title}: ${state.text}`}/>
       )}
     </span>}
   </>;
@@ -89,7 +93,7 @@ export function ProjectTabs({ projects, activeId, onSelect, onCreate, onReorder,
   const [capacity, setCapacity] = useState<number | null>(null);
   const [open, setOpen] = useState(false);
   const poolId = menuId + '-pool';
-  const tabs: ProjectTab[] = [...projects.filter(project => !project.common), ...projects.filter(project => project.common)];
+  const tabs: ProjectTab[] = [...projects];
   if (sharedPool) tabs.push({ id: poolId, name: sharedPool.name, available: true,
     running: sharedPool.states.filter(state => state.tone === 'running').length,
     attention: sharedPool.states.filter(state => state.tone === 'attention').length,

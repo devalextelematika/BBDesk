@@ -241,8 +241,10 @@ test("pool spawn completing after explicit unpin does not pin the thread again",
   threads.push(thread("created", "p1", "Created"));
   await slot.behavior.emitRealtime("dashboard-changed", {});
   fireEvent.click(slot.getByRole("tab", { name: new RegExp(`^${project.name},`) }));
-  fireEvent.click(slot.getByRole("button", { name: /^Pin.*Created/ }));
-  fireEvent.click(slot.getByRole("button", { name: /^Remove.*Created/ }));
+  const pool = slot.getByRole("button", { name: /^Shared pool/ });
+  dropTransfer(pool, splitTransfer("p1", "created"));
+  fireEvent.click(pool);
+  fireEvent.click(within(slot.container.querySelector(".db-pool-workspace .db-thread-dock")).getByRole("button", { name: /^Remove.*Created/ }));
   await act(async () => complete({ id: "created" }));
   assert.deepEqual(storedPool().entries, []);
   assert.match(slot.container.querySelector('[data-created-thread-id="created"]').textContent, /not pinned/);
