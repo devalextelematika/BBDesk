@@ -1,6 +1,9 @@
-import { useEffect, useRef } from "react";
+import { createContext, useContext, useEffect, useRef } from "react";
 
-export function ThreadIndicator({ tone, title, subagent = false }: { tone: string; title?: string; subagent?: boolean }) {
+export const ThreadPins = createContext<ReadonlyMap<string, { pinned?: boolean }>>(new Map());
+
+export function ThreadIndicator({ threadId, tone, title, subagent = false }: { threadId: string; tone: string; title?: string; subagent?: boolean }) {
+  const pinned = useContext(ThreadPins).get(threadId)?.pinned;
   const element = useRef<HTMLSpanElement>(null);
   const working = tone === "running" || tone === "waiting";
   useEffect(() => {
@@ -20,7 +23,7 @@ export function ThreadIndicator({ tone, title, subagent = false }: { tone: strin
       document.removeEventListener("visibilitychange", update);
     };
   }, [working]);
-  return <span ref={element} className={`db-dot ${tone}${working ? " db-working" : ""}`} title={title} aria-hidden="true">
+  return <span ref={element} data-pinned={pinned || undefined} className={`db-dot ${tone}${working ? " db-working" : ""}`} title={title} aria-hidden="true">
     {tone === "completed" && <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" focusable="false"><path d="m5 12 4 4L19 6"/></svg>}
     {working && (subagent ? <svg className="db-subagent-working" width="12" height="12" viewBox="0 0 24 24" focusable="false">
       <g transform="translate(-2 2)"><g className="db-working-ring">

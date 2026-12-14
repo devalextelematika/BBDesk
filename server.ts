@@ -8,6 +8,7 @@ import { createActivitySync, type ActivitySyncWork } from "./activity-sync";
 import { createResultsService } from "./results-service";
 import { registerResultsInterfaces } from "./results-interfaces";
 import { resultCapabilities } from "./results-contract";
+import { createHarnessUsageReader, harnessDatabasePath } from "./harness-usage-source";
 import { automaticProgressSetting, defaultProgressInstructions, progressInstructionSetting } from "./automatic-progress";
 
 // Keep the original source exports for existing SDK consumers.
@@ -160,9 +161,23 @@ export default async function plugin(bb: BbPluginApi) {
     tracked.set(next.id, next);
     threadRevisions.set(next.id, ++revision);
   }
+  async function setThreadPin(threadId: string, pinned: boolean) {
+    const [row] = await bb.sdk.threads.list({ threadIds: [threadId], archived: false, includeHidden: false, limit: 1 });
+    const project = config.projects.find(p => p.id === row?.projectId && p.enabled);
+    if (!row || row.id !== threadId || !project || row.visibility === "hidden" || row.archivedAt != null || row.deletedAt != null)
+      throw new Error("DASHBOARD_THREAD_UNAVAILABLE");
+    const previous = tracked.get(threadId);
+    if (!!previous?.pinned === pinned) return { pinned };
+    const next = { ...previous, id: threadId, projectId: project.id, visible: true, latestAttentionAt: row.latestAttentionAt,
+      hiddenAttentionAt: previous?.hiddenAttentionAt ?? 0, pinned };
+    await commitThreadAction(reconcileThread(next, activity(row), project.connectedAt, config.backgroundThreads)!);
+    undoTokens.delete(threadId);
+    publish();
+    return { pinned };
+  }
   async function hideTrackedThread(threadId: string) {
     const previous = tracked.get(threadId);
-    if (!previous || !config.projects.some(p => p.id === previous.projectId && p.enabled)) return { hidden: false };
+    if (!previous || previous.pinned || !config.projects.some(p => p.id === previous.projectId && p.enabled)) return { hidden: false };
     const [row] = await bb.sdk.threads.list({ threadIds: [threadId], archived: false, limit: 1 });
     if (!row) return { hidden: false };
     await commitThreadAction(hideThread(previous, activity(row)));
@@ -183,6 +198,10 @@ export default async function plugin(bb: BbPluginApi) {
     publish();
     return { restored: true };
   }
+  const harnessUsage = createHarnessUsageReader({
+    path: () => harnessDatabasePath(bb.server.experimental_dataDir),
+    log: message => bb.log.warn(message),
+  });
   bb.rpc.register(rpcContract, {
     automatic_progress_set: async ({ enabled }) => ({ enabled: (await settings.experimental_set({ automaticProgress: enabled })).automaticProgress }),
     progress_instructions_set: async ({ text }) => ({ text: (await settings.experimental_set({ progressInstructions: text || null })).progressInstructions }),
@@ -201,6 +220,7 @@ export default async function plugin(bb: BbPluginApi) {
       return results.remove(input.projectId, { kind: "plugin", id: caller.pluginId, label: caller.pluginId }, input.key, input.expectedVersion);
     },
     results_v1_dismiss: ({ projectId, id, expectedVersion }) => results.dismiss(projectId, id, expectedVersion),
+    harness_usage_v1: range => harnessUsage.read(range),
     snapshot: () => serial(async () => {
       // Read confirmed state without awaiting SDK history. The activity service runs
       // full passes at start, on reconnect and every minute, and retries failures
@@ -210,6 +230,7 @@ export default async function plugin(bb: BbPluginApi) {
     projects_set: input => mutateConfig({ method: "projects_set", ...input }),
     launcher_set: input => mutateConfig({ method: "launcher_set", ...input }),
     catalog_change: change => mutateConfig({ method: "catalog_change", change }),
+    thread_pin: ({ threadId, pinned }) => serial(() => setThreadPin(threadId, pinned)),
     thread_hide: ({ threadId }) => serial(() => hideTrackedThread(threadId)),
     thread_restore: ({ threadId, undoToken }) => serial(() => restoreTrackedThread(threadId, undoToken)),
   });

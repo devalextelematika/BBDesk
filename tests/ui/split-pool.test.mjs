@@ -179,7 +179,7 @@ test("shared pool pins threads from several projects without changing a project 
   });
   await slot.findByTestId("bb-thread-chat");
   const poolButton = () => slot.getByRole("button", { name: /^Shared pool/ });
-  fireEvent.click(slot.getByRole("button", { name: "Pin “Alpha” to the shared pool" }));
+  dropTransfer(poolButton(), splitTransfer("p1", "alpha"));
   assert.equal(poolButton().getAttribute("aria-pressed"), "false");
   assert.equal(slot.getByTestId("bb-thread-chat").dataset.threadId, "alpha");
   fireEvent.click(slot.getByRole("tab", { name: /^Второй проект/ }));
@@ -216,7 +216,7 @@ test("shared pool pins threads from several projects without changing a project 
   assert.deepEqual(splitIds(slot), ["alpha"]);
   assert.equal(JSON.parse(window.localStorage.getItem("bb-dashboard:split-layout:v1")).p1, undefined);
   fireEvent.click(slot.getByRole("button", { name: "Show last 10 threads" }));
-  fireEvent.click(within(slot.getByRole("region", { name: "Previous threads" })).getByRole("button", { name: "Pin “Historical” to the shared pool" }));
+  dropTransfer(poolButton(), splitTransfer("p1", "old"));
   fireEvent.click(poolButton());
   assert.deepEqual(splitIds(slot), ["alpha", "old"]);
   assert.equal(slot.getAllByTestId("bb-thread-chat").map(node => node.dataset.threadId).sort().join(), "alpha,old");
@@ -311,17 +311,18 @@ test("pool addition reports capacity and duplicate outcomes without changing exi
   assert.equal(readSharedPool().entries.length, sharedPoolLimit);
 });
 
-test("full pool pin and drop refusals preserve the selected chat and existing pins", async () => {
+test("project pin and rejected drop into a full pool preserve the selected chat and existing pins", async () => {
   const threads = poolLimitFixture();
   const slot = mount({ connected: true, language: "en", threads });
   const chat = await slot.findByTestId("bb-thread-chat");
   const before = storedPool().entries;
   const extra = threads[sharedPoolLimit];
-  fireEvent.click(slot.getByRole("button", { name: new RegExp(`^Pin.*${extra.displayTitle}`) }));
-  assert.ok(slot.container.querySelector("[data-pool-full]"));
+  await act(async () => fireEvent.click(slot.getByRole("button", { name: new RegExp(`^Pin.*${extra.displayTitle}`) })));
+  assert.equal(slot.container.querySelector("[data-pool-full]"), null);
   assert.deepEqual(storedPool().entries, before);
   assert.equal(slot.getByTestId("bb-thread-chat"), chat);
   dropTransfer(slot.getByRole("button", { name: /^Shared pool/ }), splitTransfer("p1", extra.id));
+  assert.ok(slot.container.querySelector("[data-pool-full]"));
   assert.deepEqual(storedPool().entries, before);
   assert.equal(slot.getByTestId("bb-thread-chat"), chat);
   // An already pinned entry can still be selected by dropping it at capacity.
@@ -381,4 +382,37 @@ test("shared pool bottom tabs reorder the split columns", async () => {
   assert.equal(splitPanes(slot).find(pane => pane.dataset.threadId === "alpha").dataset.active, "true");
   reorder(/^Второй проект · Other:/, /^Тестовый проект · Gamma:/, 90);
   assert.deepEqual(splitIds(slot), ["gamma", "other", "alpha"]);
+});
+
+test("project pin protects the tab and marks indicators independently of the pool", async () => {
+  const slot = mount({ connected: true, language: "en", threads: [thread("a", "p1", "Alpha")] });
+  await slot.findByTestId("bb-thread-chat");
+  const hide = () => slot.getByRole("button", { name: /Hide.*Alpha/ });
+  const button = name => slot.getByRole("button", { name });
+  await act(async () => fireEvent.click(button("Pin “Alpha”")));
+  assert.equal(hide().disabled, true);
+  assert.equal(button("Unpin “Alpha”").getAttribute("aria-pressed"), "true");
+  for (const selector of [".db-thread-indicator", ".db-project-tab-states", ".db-thread-tab"])
+    assert.ok(slot.container.querySelector(selector + " .db-dot[data-pinned]"), selector);
+  assert.deepEqual(storedPool()?.entries ?? [], []);
+  dropTransfer(button(/^Shared pool/), splitTransfer("p1", "a"));
+  assert.equal(hide().disabled, true);
+  await act(async () => fireEvent.click(button("Unpin “Alpha”")));
+  assert.equal(hide().disabled, false);
+  assert.equal(slot.container.querySelector(".db-dot[data-pinned]"), null);
+  assert.equal(storedPool().entries[0].threadId, "a");
+});
+
+test("pinning preserves the working ring and brings a historical thread into the project", async () => {
+  const slot = mount({ connected: true, language: "en", hiddenIds: ["old"], threads: [
+    thread("a", "p1", "Running", { status: "active" }), thread("old", "p1", "Historical"),
+  ] });
+  await slot.findByTestId("bb-thread-chat");
+  const click = name => act(async () => fireEvent.click(slot.getByRole("button", { name })));
+  await click("Pin “Running”");
+  assert.ok(slot.container.querySelector(".db-thread-tab .running[data-pinned] .db-working-ring"));
+  await click("Show last 10 threads");
+  await click("Pin “Historical”");
+  assert.ok(slot.getByRole("tab", { name: /^Historical:/ }).querySelector(".db-dot[data-pinned]"));
+  assert.deepEqual(storedPool()?.entries ?? [], []);
 });

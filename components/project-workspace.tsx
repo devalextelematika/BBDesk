@@ -28,7 +28,7 @@ export interface ProjectWorkspaceActions {
   create(): void; closeCreate(): void; submit: NewThreadComposerProps["onSubmit"];
   open(id: string): void; activate(id: string): void; toggle(id: string): void; hide(id: string): Promise<boolean>;
   add(id: string, target?: string, after?: boolean): void; closePane(id: string): void;
-  resize(sizes: Record<string, number>): void; togglePool(id: string): void; history(open: boolean): void;
+  resize(sizes: Record<string, number>): void; togglePin(id: string): void; history(open: boolean): void;
 }
 export function ProjectWorkspace({ projectId, model, actions, historyRef, tr }: {
   projectId: string; model: ProjectWorkspaceView | null; actions: ProjectWorkspaceActions; historyRef: Ref<HTMLDivElement>; tr: Translator;
@@ -45,7 +45,7 @@ export function ProjectWorkspace({ projectId, model, actions, historyRef, tr }: 
           const displayed = model.split.panes.get(id)!;
           return <div className="db-thread" key={displayed.id}>
             <div className="db-thread-line"><button type="button" className="db-thread-open" title={displayed.heading} aria-expanded="true" aria-controls={`chat-${displayed.id}`} onClick={() => split ? actions.activate(id) : actions.toggle(id)}>
-              <ThreadIndicator tone={displayed.state.tone}/>
+              <ThreadIndicator threadId={displayed.id} tone={displayed.state.tone}/>
               <span className="db-thread-text">
                 <span className="db-thread-title">{displayed.title}{displayed.draft && tr("draftSuffix")}</span>
                 <ThreadModelSummary threadId={displayed.id} providerId={displayed.providerId}/>
@@ -57,7 +57,7 @@ export function ProjectWorkspace({ projectId, model, actions, historyRef, tr }: 
         }}/>}
       {model.empty && <div className="db-project-empty">{tr(model.emptyMessage)}</div>}
     </div>
-    <ThreadTabs key={projectId} projectId={projectId} splitIds={model.split.paneIds} poolIds={model.poolIds} onTogglePool={actions.togglePool} onOpenBeside={actions.add} activeId={model.selectedId} saving={model.saving} onHide={actions.hide} threads={model.tabs}
+    <ThreadTabs key={projectId} projectId={projectId} splitIds={model.split.paneIds} onTogglePin={actions.togglePin} onOpenBeside={actions.add} activeId={model.selectedId} saving={model.saving} onHide={actions.hide} threads={model.tabs}
       leadingAction={<button type="button" className="db-thread-create db-icon-btn" disabled={!model.project.available}
         title={tr("newThreadTitle", { name: model.project.name })} aria-label={tr("newThreadInProject", { name: model.project.name })}
         onClick={actions.create}><Icon name="Plus" className="db-icon"/></button>}
@@ -67,7 +67,7 @@ export function ProjectWorkspace({ projectId, model, actions, historyRef, tr }: 
     {model.history.open && model.compact && <div className="db-history-backdrop" style={{ pointerEvents: model.dragging ? "none" : undefined }} aria-hidden="true" onClick={() => actions.history(false)}/>}
     {model.history.open && <div ref={historyRef} className="db-history" id={`db-history-${projectId}`} role="region" aria-label={tr("recentThreads")}>
       <div className="db-picker-heading"><span>{tr("recentThreads")}</span><SmallButton label={tr("closeHistory")} icon="X" onClick={() => actions.history(false)}/></div>
-      {model.history.rows.length === 0 ? <div className="db-project-empty">{tr("noRecentThreads")}</div> : model.history.rows.map(t => <div className="db-history-entry" key={t.id}><button type="button" draggable onDragStart={event => startThreadDrag(event, projectId, t.id)} className="db-history-thread" aria-label={t.title} aria-pressed={model.history.selectedId === t.id} aria-controls="db-thread-workspace" title={t.title} onClick={() => actions.open(t.id)}><span className="db-thread-title">{t.title}</span><ConversationMetadata item={t.metadata}/></button><SmallButton label={tr(t.pinned ? "removeFromPool" : "addToPool", { name: t.title })} icon="Pin" pressed={t.pinned} onClick={() => actions.togglePool(t.id)}/><SmallButton label={tr("openAlongside", { name: t.title })} icon="Columns2" onClick={() => actions.add(t.id)}/></div>)}
+      {model.history.rows.length === 0 ? <div className="db-project-empty">{tr("noRecentThreads")}</div> : model.history.rows.map(t => <div className="db-history-entry" key={t.id}><button type="button" draggable onDragStart={event => startThreadDrag(event, projectId, t.id)} className="db-history-thread" aria-label={t.title} aria-pressed={model.history.selectedId === t.id} aria-controls="db-thread-workspace" title={t.title} onClick={() => actions.open(t.id)}><span className="db-thread-title">{t.title}</span><ConversationMetadata item={t.metadata}/></button><SmallButton label={tr("pinThread", { name: t.title })} icon="Pin" disabled={model.saving} onClick={() => actions.togglePin(t.id)}/><SmallButton label={tr("openAlongside", { name: t.title })} icon="Columns2" onClick={() => actions.add(t.id)}/></div>)}
       {model.project.available && <a className="db-all-conversations" href={model.project.href}>{tr("allProjectThreads")}</a>}
     </div>}
   </section>;

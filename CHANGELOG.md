@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+- Pin project threads independently of the Shared pool. Pins survive synchronization and plugin restarts, keep the thread visible, prevent hiding until unpinned, and mark its indicators in blue.
+- Group title-bar activity indicators by project in the same order as the project tabs, with Common threads last.
+- Add the `thread_pin` RPC method and optional `pinned` tracking field. Add conversations to the Shared pool by dragging from project tabs or history.
+- Show model usage through BB Harness in the provider quota dock: tokens for the last seven days when collapsed, a summary row under All, and providers with models, tokens and cost when Harness is selected. Costs calculated by Harness rather than reported by the provider are marked with ≈.
+- Read usage from the Harness database on the BB server's computer, read-only and gated by its schema version; only aggregates reach the interface. A Harness failure does not affect provider quotas.
+- Add the `harness_usage_v1` RPC method.
+
 ## 0.1.18
 
 - Use native host application panes on BB 0.51 and newer for BBDesk columns and accordion layouts, preserving the mounted application and its input. Older BB versions retain embedded frames.

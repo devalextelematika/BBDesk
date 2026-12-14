@@ -65,15 +65,16 @@ export function createWorkspaceModel({ threads, projects, config, tracked = [], 
   // The server keeps one tracking row per thread id (a Map keyed by id), so the snapshot has no duplicates.
   const trackedById = new Map(tracked.map(row => [row.id, row]));
   const backgroundById = new Map(threads.map(t => [t.id, backgroundState(sidebarActivity(t), trackedById.get(t.id), config?.backgroundThreads)]));
-  const available = (t: Thread) => visibleThread(t) && (!backgroundById.get(t.id)?.matched
+  const available = (t: Thread) => visibleThread(t) && (trackedById.get(t.id)?.pinned || !backgroundById.get(t.id)?.matched
     || !backgroundById.get(t.id)?.dismissed && (hasWork(sidebarActivity(t)) || hasThreadFailure(t)));
-  const inProject = (t: Thread) => !backgroundById.get(t.id)?.matched || backgroundById.get(t.id)?.exposed === true;
+  const inProject = (t: Thread) => trackedById.get(t.id)?.pinned || !backgroundById.get(t.id)?.matched || backgroundById.get(t.id)?.exposed === true;
   const byId = firstById(threads);
   const threadsByProject = byProject(threads);
   const threadsByProjectId = new Map([...threadsByProject].map(([id, rows]) => [id, firstById(rows)]));
   const conversationsByProject = new Map([...threadsByProject].map(([id, rows]) => [id, firstById(rows.filter(t => available(t) && (conversationThread(t) || backgroundById.get(t.id)?.matched)))]));
   const allThreads = threads.filter(t => {
     if (!visibleThread(t) || !connectedById.has(t.projectId)) return false;
+    if (trackedById.get(t.id)?.pinned) return true;
     const activity = sidebarActivity(t);
     if (backgroundById.get(t.id)?.matched) return !backgroundById.get(t.id)?.dismissed && (hasWork(activity) || hasThreadFailure(t));
     if (isSubagent(t)) return !isFinishedSubagent(activity);
@@ -89,7 +90,6 @@ export function createWorkspaceModel({ threads, projects, config, tracked = [], 
     allThreads, backgroundById, inProject, workingIds: new Set(allThreads.map(t => t.id)), workingByProject,
     // The first available row wins when the SDK repeats an id.
     current: opened ? threads.find(t => t.id === opened && available(t)) : undefined,
-    indicators: [...allThreads].sort((a, b) => a.id.localeCompare(b.id)),
     runningCount: allThreads.filter(t => isWorking(sidebarActivity(t))).length,
     attentionCount: allThreads.filter(needsAttention).length };
 }
@@ -138,7 +138,7 @@ export function namedProject(model: WorkspaceModel, projectId: string, tr: Trans
   return info?.isPersonal ? tr("commonThreads") : info?.name ?? tr("projectUnavailable");
 }
 export function selectProjectTabs(model: WorkspaceModel, tr: Translator) {
-  return model.connected.map(project => {
+  const tabs = model.connected.map(project => {
     const info = model.projectsById.get(project.id);
     const threads = model.workingByProject.get(project.id) ?? [];
     const states = threads.map(t => ({ id: t.id, title: t.displayTitle, subagent: isSubagent(t), providerId: t.providerId, ...statusOf(t, tr) }));
@@ -146,6 +146,7 @@ export function selectProjectTabs(model: WorkspaceModel, tr: Translator) {
       running: states.filter(state => state.tone === "running").length, attention: states.filter(state => state.tone === "attention").length,
       queued: threads.filter(t => t.queuedWork === "waiting").length, total: threads.length, states };
   });
+  return [...tabs.filter(tab => !tab.common), ...tabs.filter(tab => tab.common)];
 }
 export function selectThreadTabs(rows: readonly Thread[], workingIds: ReadonlySet<string>, drafts: ReadonlySet<string>, tr: Translator): ThreadTab[] {
   return rows.map(t => {

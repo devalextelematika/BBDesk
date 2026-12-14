@@ -95,9 +95,11 @@
 .db-header[data-in-title] { grid-template-columns:auto minmax(0,1fr) auto; height:100%; min-height:0; gap:0 4px; padding:0; border:0; }
 .db-header[data-in-title] .db-icon-btn { box-sizing:border-box; height:100%; max-height:34px; min-height:0; }
 .db-header[data-in-title] .db-icon-btn:focus-visible { outline-offset:-2px; }
-.db-header[data-in-title] .db-thread-indicators { height:100%; flex-wrap:nowrap; justify-content:safe center; overflow-x:auto; scrollbar-width:none; }
-.db-header[data-in-title] .db-thread-indicator { height:100%; }
-.db-thread-indicators { display:flex; flex-wrap:wrap; justify-content:center; align-items:center; min-width:0; gap:0; }
+.db-header[data-in-title] .db-thread-indicators { height:100%; }
+.db-header[data-in-title] .db-indicator-group, .db-header[data-in-title] .db-thread-indicator { height:100%; }
+.db-thread-indicators { display:flex; overflow-x:auto; scrollbar-width:none; justify-content:safe center; align-items:center; min-width:0; gap:0; }
+.db-indicator-group { display:flex; flex:0 0 auto; align-items:center; }
+.db-indicator-group + .db-indicator-group::before { content:""; width:1px; height:14px; margin-inline:8px; background:color-mix(in srgb,var(--foreground) 24%,transparent); }
 .db-thread-indicator { display:inline-flex; align-items:center; justify-content:center; flex:0 0 16px; width:16px; height:30px; padding:0; border:0; border-radius:5px; background:transparent; cursor:pointer; }
 .db-thread-indicator:hover { background:var(--state-hover); }
 .db-thread-indicator[aria-pressed="true"] { background:color-mix(in srgb,var(--db-accent) 9%,var(--background)); }
@@ -169,6 +171,27 @@
 .db-quota-source + .db-quota-source, .db-quota-window + .db-quota-window { border-top:1px solid var(--db-soft-border); margin-top:5px; padding-top:5px; }
 .db-quota-subtitle { color:var(--muted-foreground); font-size:10px; line-height:1.45; overflow-wrap:anywhere; margin:1px 0; }
 .db-quota-setting { margin-top:10px; }
+.db-harness-chip { display:inline-flex; flex:none; align-items:center; gap:3px; font-size:10px; font-weight:600; font-variant-numeric:tabular-nums; white-space:nowrap; }
+.db-harness-summary { width:100%; border:0; border-radius:5px; background:none; color:inherit; font:inherit; text-align:left; cursor:pointer; }
+.db-quota-content > .db-quota-summary + .db-harness-summary { border-top:1px solid var(--db-soft-border); border-radius:0; }
+.db-harness-summary:hover { background:var(--accent); }
+.db-harness-summary:focus-visible { outline:2px solid var(--ring); outline-offset:-2px; }
+.db-harness-summary-body { display:grid; min-width:0; }
+.db-harness-headline { display:flex; align-items:baseline; justify-content:space-between; gap:5px; font-size:11px; }
+.db-harness-headline > span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.db-harness-headline strong, .db-harness-total strong, .db-harness-provider-head > span:last-child { font-weight:600; font-variant-numeric:tabular-nums; white-space:nowrap; }
+.db-harness-total { display:flex; flex-wrap:wrap; align-items:baseline; gap:0 6px; padding:3px 0 5px; }
+.db-harness-total strong { font-size:16px; }
+.db-harness-provider { border-top:1px solid var(--db-soft-border); padding:4px 0; }
+.db-harness-provider-head { display:grid; grid-template-columns:12px minmax(0,1fr) auto; align-items:center; gap:6px; font-size:11px; }
+.db-harness-provider-head strong { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-weight:600; }
+.db-harness-badge { display:grid; place-items:center; width:12px; height:12px; border-radius:3px; background:var(--muted); color:var(--muted-foreground); font-size:8px; font-weight:700; }
+.db-harness-model { display:grid; grid-template-columns:minmax(0,1fr) auto auto; gap:6px; padding:1px 0 1px 18px; font-size:10px; font-variant-numeric:tabular-nums; }
+.db-harness-model > span:first-child { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.db-harness-cost { min-width:44px; color:var(--muted-foreground); text-align:right; white-space:nowrap; }
+.db-harness-state { margin:4px 0; padding:4px 6px; border-radius:5px; font-size:10px; line-height:1.4; }
+.db-harness-state[data-tone="muted"] { color:var(--muted-foreground); background:var(--muted); }
+.db-harness-state[data-tone="error"] { color:var(--destructive-text,var(--destructive,#c93334)); background:color-mix(in srgb,var(--destructive-text,var(--destructive,#c93334)) 10%,transparent); }
 @container (max-width:185px) {
   .db-quota-toggle { gap:4px; }
   .db-quota-select { gap:3px; }
@@ -369,7 +392,7 @@
 .db-root .db-thread-hide:hover, .db-root .db-thread-pin:hover { background:var(--state-hover); color:var(--foreground); }
 .db-root .db-thread-hide:focus-visible, .db-root .db-thread-pin:focus-visible { outline:2px solid var(--ring); outline-offset:-2px; }
 .db-root .db-thread-hide:disabled, .db-root .db-thread-pin:disabled { opacity:.4; cursor:default; }
-.db-root .db-thread-pin[aria-pressed="true"] { color:var(--db-accent); }
+.db-root .db-thread-pin[aria-pressed="true"] { color:#4f7dff; }
 .db-root .db-thread-tab-item:has(.db-thread-pin), .db-root .db-pool-workspace .db-thread-tab-item:has(.db-thread-hide) { flex-basis:196px; }
 .db-root .db-thread-overflow-item { position:relative; display:flex; align-items:center; min-width:0; }
 .db-root .db-thread-overflow-item[data-drop]::after { content:""; position:absolute; z-index:2; left:8px; right:8px; height:2px; background:var(--primary); pointer-events:none; }
@@ -449,6 +472,13 @@
 .db-dot.attention { background:#eab308; }
 .db-state.attention { color:var(--warning-text,var(--warning)); }
 .db-dot.error { background:var(--destructive); }
+.db-dot[data-pinned] { background:#4f7dff; }
+.db-dot[data-pinned].completed, .db-dot[data-pinned].db-working { background:transparent; color:#4f7dff; }
+.db-dot[data-pinned].running { color:#6392ff; }
+.db-dot[data-pinned].waiting { color:#8daeff; }
+.db-dot[data-pinned].attention { background:#57baff; }
+.db-dot[data-pinned].error { background:#3664ed; box-shadow:0 0 0 1px #8daeff; }
+.db-dot[data-pinned].unknown { background:#829bdc; }
 .db-state.error { color:var(--destructive-text,var(--destructive)); }
 .db-state.read, .db-state.unknown { color:var(--db-system-text); }
 .db-chat { min-width:0; padding:0 12px 12px; background:var(--background); }

@@ -4,10 +4,10 @@ import type { Translator } from "./i18n";
 
 type Project = ReturnType<WorkspaceModel["projectsById"]["get"]>;
 type ConversationPresentation = { id: string; title: string; providerId: string; state: ReturnType<typeof statusOf>; metadata: ReturnType<typeof conversationItem>; draft: boolean; heading: string };
-export function projectWorkspaceView({ projectId, project, selected, threadsById, layout, opened, historyOpened, creating, historyExpanded, compact, dragging, drafts, workingIds, poolIds, saving }: {
+export function projectWorkspaceView({ projectId, project, selected, threadsById, layout, opened, historyOpened, creating, historyExpanded, compact, dragging, drafts, workingIds, saving }: {
   projectId: string; project: Project; selected: ReturnType<typeof selectProjectWorkspace>; layout?: SplitLayout;
   opened: string | null; historyOpened: string | null; creating: string | null; historyExpanded: boolean; compact: boolean; dragging: boolean;
-  drafts: ReadonlySet<string>; workingIds: ReadonlySet<string>; poolIds: string[]; saving: boolean; threadsById: ReadonlyMap<string, Thread>;
+  drafts: ReadonlySet<string>; workingIds: ReadonlySet<string>; saving: boolean; threadsById: ReadonlyMap<string, Thread>;
 }, tr: Translator) {
   const tabs = selectThreadTabs(selected.rows, workingIds, drafts, tr);
   const tabById = new Map(tabs.map(tab => [tab.id, tab]));
@@ -28,10 +28,10 @@ export function projectWorkspaceView({ projectId, project, selected, threadsById
     creating: creating === projectId, openingId: selected.openingCreated ? opened : null,
     showConversations: !creating && (!!selected.displayed || selected.paneThreads.length > 0),
     split: { ids, activeId: layout?.active ?? selected.displayed?.id ?? null, sizes: layout?.sizes ?? {}, paneIds: selected.paneThreads.map(t => t.id), panes },
-    tabs, selectedId: selected.paneThreads.length ? layout!.active : historyOpened ?? opened, poolIds, saving,
+    tabs, selectedId: selected.paneThreads.length ? layout!.active : historyOpened ?? opened, saving,
     emptyMessage: !project ? "projectAccessHelp" as const : selected.hasSubagents ? "subagentsHelp" as const : selected.rows.length ? "selectThread" as const : "noThreads" as const,
     empty: !selected.displayed && !selected.paneThreads.length && !creating && !selected.openingCreated,
-    history: { open: historyExpanded, selectedId: historyOpened, rows: selected.history.map(thread => ({ ...present(thread), pinned: poolIds.includes(thread.id) })) },
+    history: { open: historyExpanded, selectedId: historyOpened, rows: selected.history.map(present) },
     compact, dragging,
   };
 }

@@ -64,6 +64,8 @@ See the [0.1.18 release notes](docs/releases/v0.1.18.md).
 
 Pool conversations from disconnected projects remain listed as unavailable until removed. Archived threads, threads hidden in BB and subagents are excluded.
 
+Use the pin button on a project conversation tab or in history to keep that thread visible and prevent hiding it until unpinned. Pins are stored on the BB server, survive restarts and mark the thread's indicators in blue. To add a conversation to the Shared pool, drag it from a project tab or history onto the Shared pool button or workspace. Removing a conversation from the pool preserves its project pin. Title-bar indicators are grouped in project-tab order, with Common threads last.
+
 The pool holds up to 50 conversations, including unavailable saved entries. When it is full, submitting from its composer keeps the draft and does not create a thread. If the pool fills while creation is already in progress, the created conversation remains accessible through an **Open** action in the current workspace. This recovery control is temporary and is not saved across reloads; the thread itself remains in BB. A late result preserves newer navigation and respects explicit unpinning. Turning the pool off cancels its composer without deleting saved entries or allowing a late result to reopen the pool. Disconnecting a composing project also prevents a late result from taking over navigation.
 
 Drag a bottom thread tab or a conversation from the history panel into the workspace to open it alongside the current chat. Drop on the left or right half of a column to insert there. Drag the dividers to resize adjacent chats; arrow keys also resize and double-click equalizes widths. Click a column to activate it: bottom tabs replace only that column, or focus a chat already open beside it. Alt+Enter on a bottom tab and the history panel's Open alongside button provide keyboard alternatives. Close a column with its header X; this does not hide, archive or stop the thread. Layouts are remembered locally per project. Columns have a minimum width of 320px and scroll horizontally when necessary.
@@ -98,6 +100,8 @@ Project navigation stays on one row. Projects, Common threads and Shared pool th
 ## Unified catalog
 
 One small settings button on the right of the top toolbar opens Catalog. **Projects** and **Applications** each provide a searchable compact list. Connected entries are green with a checked checkbox. Click the checkbox or its label to connect or disconnect immediately, without opening an entry or closing settings. **More settings** contains application layout, provider quota dock and background-thread visibility preferences.
+
+When BB Harness is in use, the provider quota dock also shows its model usage on the BB server's computer for the last seven days: a token count when collapsed, a summary row under **All**, and tokens and cost per provider and model when Harness is selected. Harness has no quota bars; costs it calculates itself are marked with ≈.
 
 For background threads, enable **Show background threads only when attention is needed** and enter title substrings, one per line. The list saves when you leave the field. Matching ignores case and applies to new threads in all connected projects after enabling. During work, matching threads appear in activity indicators without project tabs. Errors and requests for your input bring them into the project until successful completion, when they disappear automatically. The original threads remain in BB; disabling the setting keeps the list.
 

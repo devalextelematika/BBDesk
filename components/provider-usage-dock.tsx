@@ -5,6 +5,9 @@ import type { Language, MessageKey, Translator } from "../i18n";
 import { groupProviderUsage, hasPartialUsage, minute, quotaLevel, quotaWindowKind, resetTimestamp, retainFailedUsage, summaryWindows,
   usageRefreshInterval, usageRequest, usedPercent, type UsageProvider, type UsageSnapshot } from "../provider-usage";
 import { Icon } from "./ui/icon";
+import { useHarnessUsage } from "../hooks/use-harness-usage";
+import { harnessGroupId } from "../harness-usage-view";
+import { HarnessChip, HarnessDetails, HarnessIcon, HarnessSummaryRow, harnessDescription } from "./harness-usage";
 
 const openKey = "bb-dashboard:provider-usage-open:v1";
 const windowLabels = new Map<string, MessageKey>([
@@ -205,6 +208,8 @@ function ProviderDetails({ provider, tr, language, now, percent }: {
 
 export function ProviderUsageDock({ visible, tr, language }: { visible: boolean; tr: Translator; language: Language }) {
   const { snapshot, state, now, lastSuccess } = useProviderUsage(visible);
+  const harness = useHarnessUsage(visible);
+  const harnessShown = harness.view.kind !== "hidden";
   const [open, setOpen] = useState(() => readStored(openKey, raw => raw === true, false));
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const toggle = useRef<HTMLButtonElement>(null);
@@ -215,6 +220,7 @@ export function ProviderUsageDock({ visible, tr, language }: { visible: boolean;
   const panel = useId();
   const providers = useMemo(() => groupProviderUsage(snapshot), [snapshot]);
   const selected = providers.find(provider => provider.id === selectedId);
+  const harnessSelected = harnessShown && selectedId === harnessGroupId;
   const percent = useMemo(() => new Intl.NumberFormat(language, { style: "percent", maximumFractionDigits: 0 }), [language]);
   const resetDate = useMemo(() => new Intl.DateTimeFormat(language, { dateStyle: "medium", timeStyle: "short" }), [language]);
   const summaries = providers.map(provider => ({ provider, windows: summaryWindows(provider).map(([key, { source, window }]) => {
@@ -239,7 +245,7 @@ export function ProviderUsageDock({ visible, tr, language }: { visible: boolean;
   }) }));
   const status = state === "loading" ? "loading" : state === "error" ? (snapshot ? "quotaStale" : "quotaLoadError")
     : state === "partial" ? "quotaPartial"
-    : providers.length === 0 ? "quotaNoProviders" : null;
+    : providers.length === 0 && !harnessShown ? "quotaNoProviders" : null;
   const warning = state === "error" || state === "partial";
   const lastSuccessMessage = warning && lastSuccess !== null ? tr("quotaLastSuccess", {
     date: new Intl.DateTimeFormat(language, { dateStyle: "medium", timeStyle: "short" }).format(lastSuccess),
@@ -264,6 +270,7 @@ export function ProviderUsageDock({ visible, tr, language }: { visible: boolean;
 
   const compactLabel = [tr("quotaExpand"), ...summaries.flatMap(({ provider, windows }) => windows.length > 0
     ? windows.map(window => window.description) : tr("quotaProviderUnavailable", { name: provider.displayName })),
+    harnessShown && harnessDescription(harness.view, language, tr),
     status && tr(status), lastSuccessMessage].filter(Boolean).join(". ");
 
   return <section className="db-quota" aria-label={tr("quotaSection")} data-open={open}>
@@ -280,9 +287,10 @@ export function ProviderUsageDock({ visible, tr, language }: { visible: boolean;
           : positions.find(left => left > list.scrollLeft + 1);
         if (next !== undefined) list.scrollLeft = next;
       }}>
-      {providers.length === 0 && <Icon name="ChartColumn" className="db-quota-icon"/>}
+      {providers.length === 0 && !harnessShown && <Icon name="ChartColumn" className="db-quota-icon"/>}
       <span ref={strip} className="db-quota-strip" aria-hidden="true">
         {summaries.map(({ provider, windows }) => <QuotaSummaryRow key={provider.id} provider={provider} windows={windows} tr={tr} compact/>)}
+        {harnessShown && <HarnessChip view={harness.view} provider={harness.provider} language={language} tr={tr}/>}
       </span>
       {warning && status && <span className="db-quota-warning" title={[tr(status), lastSuccessMessage].filter(Boolean).join(" ")} aria-hidden>
         <Icon name="TriangleAlert" className="db-quota-icon"/>
@@ -291,13 +299,17 @@ export function ProviderUsageDock({ visible, tr, language }: { visible: boolean;
     <div id={panel} className="db-quota-expanded" hidden={!open}>
       {open && <>
         <div className="db-quota-toolbar" ref={selectors}>
-          <button type="button" className="db-quota-all" aria-pressed={!selected}
+          <button type="button" className="db-quota-all" aria-pressed={!selected && !harnessSelected}
             onClick={() => select(null)}>{tr("quotaAll")}</button>
           <div className="db-quota-select" role="group" aria-label={tr("quotaProviders")}>
             {providers.map(provider => <button type="button" key={provider.id} aria-pressed={selected?.id === provider.id}
               aria-label={provider.displayName} title={provider.displayName} onClick={() => select(provider.id)}>
               {providerArtwork(provider)}
             </button>)}
+            {harnessShown && <button type="button" aria-pressed={harnessSelected} aria-label={tr("harnessName")}
+              title={tr("harnessName")} onClick={() => select(harnessGroupId)}>
+              <HarnessIcon provider={harness.provider}/>
+            </button>}
           </div>
           <button type="button" aria-expanded="true" aria-controls={panel} className="db-quota-collapse"
             aria-label={tr("quotaCollapse")} title={tr("quotaCollapse")} onClick={() => changeOpen(false)}>
@@ -305,9 +317,14 @@ export function ProviderUsageDock({ visible, tr, language }: { visible: boolean;
           </button>
         </div>
         <div ref={content} className="db-quota-content">
-          {selected ? <ProviderDetails provider={selected} tr={tr} language={language} now={now} percent={percent}/>
-            : summaries.map(({ provider, windows }) => <QuotaSummaryRow key={provider.id} provider={provider} windows={windows} tr={tr}/>)}
-          {status && <div role="status">
+          {harnessSelected ? <HarnessDetails view={harness.view} lastSuccess={harness.lastSuccess} language={language} tr={tr}/>
+            : selected ? <ProviderDetails provider={selected} tr={tr} language={language} now={now} percent={percent}/>
+            : <>
+              {summaries.map(({ provider, windows }) => <QuotaSummaryRow key={provider.id} provider={provider} windows={windows} tr={tr}/>)}
+              {harnessShown && <HarnessSummaryRow view={harness.view} provider={harness.provider} language={language} tr={tr}
+                onOpen={() => select(harnessGroupId)}/>}
+            </>}
+          {status && !harnessSelected && <div role="status">
             <p className="db-quota-subtitle">{tr(status)}</p>
             {lastSuccessMessage && <p className="db-quota-subtitle">{lastSuccessMessage}</p>}
           </div>}

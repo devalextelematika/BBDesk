@@ -304,3 +304,31 @@ activityTest("activity sync cannot publish or start storage writes after plugin 
   assert.equal(f.unsubscribed, 2);
   assert.equal(f.calls.length, 1);
 });
+
+activityTest("a project pin survives sync and prevents hiding until unpinned", async context => {
+  const f = await activityFixture(context);
+  await f.tick();
+  const threadId = "t1";
+  await f.rpc("thread_pin", { threadId, pinned: true });
+  f.setRows([listRow({ latestAttentionAt: 350 })]);
+  f.reconnect();
+  await f.tick(750);
+  const saved = await f.host.bb.storage.kv.get("thread:t1");
+  assert.equal(saved.latestAttentionAt, 350);
+  assert.equal(saved.pinned, true);
+  assert.equal((await f.rpc("thread_hide", { threadId })).hidden, false);
+  assert.equal((await f.rpc("snapshot")).tracked[0].visible, true);
+  await f.rpc("thread_pin", { threadId, pinned: false });
+  assert.equal((await f.rpc("thread_hide", { threadId })).hidden, true);
+});
+
+test("plugin startup restores the pin and its protection from storage", async () => {
+  const host = createFakePluginHost({ sdk: { subscribe: () => () => {}, threads: { list: async () => [listRow()] } } });
+  try {
+    await host.bb.storage.kv.set("config-v1", { projects: [{ id: "p1", enabled: true, connectedAt: 1 }], launcher: [], sharedPool: true });
+    await host.bb.storage.kv.set("thread:t1", { id: "t1", projectId: "p1", visible: true, pinned: true, latestAttentionAt: 200, hiddenAttentionAt: 0 });
+    await plugin(host.bb);
+    assert.equal((await host.harness.behavior.callRpc("snapshot", null)).tracked[0].pinned, true);
+    assert.equal((await host.harness.behavior.callRpc("thread_hide", { threadId: "t1" })).hidden, false);
+  } finally { await host.harness.lifecycle.dispose(); }
+});

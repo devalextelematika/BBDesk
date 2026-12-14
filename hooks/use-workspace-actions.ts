@@ -36,7 +36,17 @@ export function useWorkspaceActions(controller: ReturnType<typeof useWorkspace>,
       throw cause;
     }
   }
+  async function togglePin(threadId: string) {
+    if (saving) return;
+    setSaving(true);
+    try {
+      await rpc.call("thread_pin", { threadId, pinned: !workspace.trackedById.get(threadId)?.pinned });
+      if (mounted.current) await refresh();
+    } catch (cause) { if (mounted.current) report(cause); }
+    finally { if (mounted.current) setSaving(false); }
+  }
   async function hide(thread: Thread) {
+    if (saving || currentWorkspace.current.trackedById.get(thread.id)?.pinned) return false;
     setSaving(true);
     try {
       const result = await rpc.call("thread_hide", { threadId: thread.id });
@@ -49,5 +59,5 @@ export function useWorkspaceActions(controller: ReturnType<typeof useWorkspace>,
     } catch (cause) { if (mounted.current) report(cause); return false; }
     finally { if (mounted.current) setSaving(false); }
   }
-  return { saving, hide, spawnProject, spawnPool };
+  return { saving, togglePin, hide, spawnProject, spawnPool };
 }
