@@ -13,7 +13,7 @@ import type { CatalogChange } from "./catalog-config";
 import { Icon } from "./components/ui/icon";
 import { ThreadIndicator, ThreadPins } from "./components/thread-indicator";
 import { LauncherList } from "./components/launcher-list";
-import { ProviderUsageDock } from "./components/provider-usage-dock";
+import { ProviderUsageDock, useQuotaDock } from "./components/provider-usage-dock";
 import { readStored, writeStored } from "./browser-storage";
 import { orderedIndicators, ProjectTabs } from "./project-tabs";
 import { sharedPoolComposer, selectionFields } from "./workspace-transitions";
@@ -138,6 +138,7 @@ function DashboardPage({ headerSlot, mobileComposing }: { headerSlot: HTMLElemen
   const threadDragging = useThreadDragging();
   const [historyProject, setHistoryProject] = useState<string | null>(null);
   const [settings, setSettings] = useState(false);
+  const quotaDock = useQuotaDock(showQuotaDock && (launcherPanel.open || settings), tr);
   const settingsOpener = useRef<HTMLElement | null>(null);
   const historyRef = useRef<HTMLDivElement>(null);
   const historyOpener = useRef<HTMLElement | null>(null);
@@ -326,7 +327,7 @@ function DashboardPage({ headerSlot, mobileComposing }: { headerSlot: HTMLElemen
         <LauncherList entries={data ? config!.launcher : null} apps={apps} applicationMode={applicationMode} tr={tr}
           onOpen={id => openApp(id, false)} onOpenAlongside={id => openApp(id, internalSplit)}
           onReorder={(id, targetId, after) => reorder("app", id, targetId, after)}/>
-        {showQuotaDock && <ProviderUsageDock visible={launcherPanel.open} tr={tr} language={language}/>}
+        {showQuotaDock && <ProviderUsageDock dock={quotaDock} tr={tr} language={language}/>}
       </aside>
       <div className="db-launcher-resize" {...launcherPanel.resizeProps}/>
       </div>
@@ -394,7 +395,7 @@ function DashboardPage({ headerSlot, mobileComposing }: { headerSlot: HTMLElemen
       if (engine === "host" && mode === "native") hostIds.forEach(id => releaseHostApp(id, false));
       appSplit.changeApplicationMode(mode);
     }} config={config} projects={live.projects} apps={apps} appsReady={!!navigation} projectsStatus={live.status}
-      showQuotaDock={showQuotaDock} onQuotaDockVisibility={changeQuotaVisibility}
+      quotaDock={quotaDock} showQuotaDock={showQuotaDock} onQuotaDockVisibility={changeQuotaVisibility}
       opener={settingsOpener} change={changeCatalog} onClose={() => setSettings(false)}/>}
   </div></ThreadPins.Provider>;
 }

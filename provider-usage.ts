@@ -8,6 +8,7 @@ const windowSchema = z.object({
 });
 const usageSchema = z.object({
   status: z.enum(["ok", "not_installed", "unauthenticated", "expired", "error"]),
+  message: z.string().nullish(),
   accountEmail: z.string().nullish(),
   planLabel: z.string().nullish(),
   windows: z.array(windowSchema).optional(),
@@ -22,6 +23,7 @@ const providerSchema = z.object({
   logoUrl: z.string().nullable(),
   icon: z.object({ glyph: z.string() }).nullable(),
   usage: usageSchema.nullable(),
+  refreshError: z.string().optional(),
 });
 const snapshotSchema = z.object({
   machines: z.array(z.object({
@@ -50,6 +52,7 @@ type UsageSource = {
   machine: string;
   account: string | null;
   status: UsageSnapshot["machines"][number]["status"];
+  refreshError?: string;
   usage: Provider["usage"];
 };
 export type UsageProvider = {
@@ -70,6 +73,7 @@ export function groupProviderUsage(snapshot: UsageSnapshot | null) {
         groups.set(group.id, group);
       }
       group.sources.push({
+        refreshError: provider.refreshError,
         key: JSON.stringify([machine.id, provider.id]), machine: machine.displayName,
         account: provider.accountLabel ?? provider.usage?.accountEmail ?? null, status: machine.status, usage: provider.usage,
       });
@@ -132,8 +136,7 @@ export function usageRefreshInterval(snapshot: UsageSnapshot | null) {
 }
 
 export function hasPartialUsage(snapshot: UsageSnapshot) {
-  return snapshot.machines.some(machine => machine.error !== null
-    || machine.providers.some(provider => provider.usage?.status === "error"));
+  return snapshot.machines.some(machine => machine.error !== null);
 }
 
 export function retainFailedUsage(previous: UsageSnapshot | null, incoming: UsageSnapshot): UsageSnapshot {
@@ -150,7 +153,7 @@ export function retainFailedUsage(previous: UsageSnapshot | null, incoming: Usag
       return oldProvider?.usage?.status === "ok"
         && oldProvider.providerId === provider.providerId
         && oldProvider.accountLabel === provider.accountLabel
-        ? { ...provider, usage: oldProvider.usage } : provider;
+        ? { ...provider, usage: oldProvider.usage, refreshError: provider.usage?.message ?? "" } : provider;
     }) };
   }) };
 }

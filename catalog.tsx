@@ -6,12 +6,14 @@ import { useTranslation } from "./use-translation";
 import { catalogChangeSchema, type DashboardConfig } from "./contracts";
 import { trapTab } from "./dom-utils";
 import type { ApplicationMode } from "./hooks/use-app-split";
+import type { QuotaDock } from "./components/provider-usage-dock";
 import { AutomaticProgressSetting } from "./components/automatic-progress-setting";
 
 const tabs = ["project", "app", "settings"] as const;
 type Props = {
   applicationMode: ApplicationMode;
   onApplicationMode: (value: ApplicationMode) => void;
+  quotaDock: Pick<QuotaDock, "choices" | "toggle" | "state">;
   showQuotaDock: boolean;
   onQuotaDockVisibility: (visible: boolean) => void;
   config: DashboardConfig;
@@ -105,6 +107,17 @@ export function Catalog(props: Props) {
           <input type="checkbox" checked={props.showQuotaDock} onChange={event => props.onQuotaDockVisibility(event.target.checked)}/>
           {tr("quotaShowSetting")}
         </label>
+        {props.showQuotaDock && <fieldset className="db-quota-choices">
+          <legend>{tr("quotaProviders")}</legend>
+          <p>{tr("quotaChoiceHint")}</p>
+          {props.quotaDock.choices.map(({ id, name, checked, hint }) => <label key={id}>
+            <input type="checkbox" checked={checked} aria-label={name}
+              aria-description={hint ?? undefined} onChange={event => props.quotaDock.toggle(id, event.target.checked)}/>
+            <span>{name}</span>
+            {hint && <small>{hint}</small>}
+          </label>)}
+          {!props.quotaDock.choices.length && <p>{tr(props.quotaDock.state === "loading" ? "loading" : "quotaNoProviders")}</p>}
+        </fieldset>}
         <AutomaticProgressSetting tr={tr}/>
         <div className="db-background-settings">
           <label><input type="checkbox" data-background-toggle checked={config.backgroundThreads?.enabled ?? false} disabled={busy}

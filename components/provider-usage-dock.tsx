@@ -1,12 +1,12 @@
 import { useEffect, useId, useMemo, useRef, useState } from "react";
-import { experimental_ProviderIcon as ProviderIcon, useSdk } from "@get-bb/plugin-sdk/app";
+import { experimental_ProviderIcon as ProviderIcon, experimental_useProviders as useProviders, useSdk } from "@get-bb/plugin-sdk/app";
 import { readStored, writeStored } from "../browser-storage";
 import type { Language, MessageKey, Translator } from "../i18n";
-import { groupProviderUsage, hasPartialUsage, minute, quotaLevel, quotaWindowKind, resetTimestamp, retainFailedUsage, summaryWindows,
+import { groupProviderUsage, hasPartialUsage, minute, quotaLevel, quotaWindowKind, resetTimestamp, retainFailedUsage, summaryWindow, summaryWindows,
   usageRefreshInterval, usageRequest, usedPercent, type UsageProvider, type UsageSnapshot } from "../provider-usage";
 import { Icon } from "./ui/icon";
 import { useHarnessUsage } from "../hooks/use-harness-usage";
-import { harnessGroupId } from "../harness-usage-view";
+import { harnessGroupId, harnessProviderId } from "../harness-usage-view";
 import { HarnessChip, HarnessDetails, HarnessIcon, HarnessSummaryRow, harnessDescription } from "./harness-usage";
 
 const openKey = "bb-dashboard:provider-usage-open:v1";
@@ -66,7 +66,7 @@ function useProviderUsage(visible: boolean) {
           : inventory;
         if (request.signal.aborted) return;
         const partial = hasPartialUsage(data);
-        const snapshot = partial ? retainFailedUsage(latestSnapshot.current, data) : data;
+        const snapshot = retainFailedUsage(latestSnapshot.current, data);
         latestSnapshot.current = snapshot;
         const receivedAt = Date.now();
         setResult(previous => partial
@@ -144,9 +144,10 @@ function QuotaSummaryRow({ provider, windows, tr, compact = false }: {
 }) {
   const strongest = compact && windows.length > 2 ? [...windows].sort((a, b) => b.value - a.value).slice(0, 2) : windows;
   const visibleWindows = windows.filter(window => strongest.includes(window));
-  const tooltip = windows.length > 0 ? provider.displayName : tr("quotaProviderUnavailable", { name: provider.displayName });
+  const stale = provider.sources.some(source => source.refreshError !== undefined);
+  const tooltip = stale ? provider.displayName + " · " + tr("quotaStale") : windows.length > 0 ? provider.displayName : tr("quotaProviderUnavailable", { name: provider.displayName });
   return <span className="db-quota-summary">
-    <span className="db-quota-summary-icon" title={tooltip}>{providerArtwork(provider)}</span>
+    <span className="db-quota-summary-icon" title={tooltip}>{providerArtwork(provider)}{stale && <span aria-label={tr("quotaStale")}>!</span>}</span>
     {visibleWindows.length > 0 ? <span className="db-quota-summary-windows" data-single={visibleWindows.length === 1}>
       {visibleWindows.map(({ key, label, value, description, countdown }) => <span key={key} className="db-quota-segment"
         data-level={quotaLevel(value)} title={description}>
@@ -168,6 +169,9 @@ function ProviderDetails({ provider, tr, language, now, percent }: {
   const currency = new Intl.NumberFormat(language, { style: "currency", currency: "USD" });
   return <>
     {provider.sources.map(source => {
+      const error = source.refreshError ?? (source.usage?.status === "error" ? source.usage.message ?? "" : undefined);
+      const reason = provider.id === "acp-grok" && error?.includes("Run /usage inside grok")
+        ? tr("quotaGrokPlan") : error?.trim().slice(0, 500);
       const usage = source.usage;
       const windows = usage?.windows ?? [];
       const canShowWindows = source.status === "connected" && usage?.status === "ok";
@@ -200,16 +204,59 @@ function ProviderDetails({ provider, tr, language, now, percent }: {
             })}</div>}
           </div>;
         })}
-        {(!canShowWindows || windows.length === 0) && <div className="db-quota-subtitle">{tr(unavailable)}</div>}
+        {source.refreshError !== undefined && <div className="db-quota-subtitle">{tr("quotaStale")} {reason}</div>}
+        {(!canShowWindows || windows.length === 0) && <div className="db-quota-subtitle">{unavailable === "quotaLoadError" && reason ? reason : tr(unavailable)}</div>}
       </div>;
     })}
   </>;
 }
 
-export function ProviderUsageDock({ visible, tr, language }: { visible: boolean; tr: Translator; language: Language }) {
-  const { snapshot, state, now, lastSuccess } = useProviderUsage(visible);
+const selectionKey = "bb-dashboard:quota-providers:v1";
+
+export function useQuotaDock(visible: boolean, tr: Translator) {
+  const result = useProviderUsage(visible);
+  const { snapshot, state } = result;
   const harness = useHarnessUsage(visible);
-  const harnessShown = harness.view.kind !== "hidden";
+  const [selection, setSelection] = useState(() => readStored(selectionKey, raw =>
+    new Map(Object.entries(raw && typeof raw === "object" && !Array.isArray(raw) ? raw : {})
+      .filter((entry): entry is [string, boolean] => typeof entry[1] === "boolean")), new Map<string, boolean>()));
+  function toggle(id: string, checked: boolean) {
+    const next = new Map(selection).set(id, checked);
+    setSelection(next);
+    writeStored(selectionKey, Object.fromEntries(next));
+  }
+  const directory = useProviders();
+  const inventory = useMemo(() => {
+    const groups = groupProviderUsage(snapshot);
+    const known = new Set(groups.map(group => group.id));
+    for (const entry of directory.providers) {
+      if (known.has(entry.id) || entry.id === harnessProviderId) continue;
+      groups.push({ id: entry.id, displayName: entry.displayName || entry.id,
+        logoUrl: entry.logoUrl ?? null, icon: entry.icon ?? null, sources: [] });
+      known.add(entry.id);
+    }
+    return groups;
+  }, [snapshot, directory.providers]);
+  const choices = inventory.map(provider => {
+    const available = Boolean(summaryWindow(provider));
+    const hint = available ? null : state === "loading" ? tr("loading")
+      : !provider.sources.length && state === "ready" ? tr("quotaNotReported")
+      : provider.sources.some(source => source.usage?.status === "unauthenticated") ? tr("quotaLoginNeeded")
+      : tr("quotaMissing");
+    return { id: provider.id, name: provider.displayName, hint, checked: selection.get(provider.id) ?? available };
+  });
+  const providers = inventory.filter((_, index) => choices[index].checked);
+  const harnessShown = harness.view.kind !== "hidden" && selection.get(harnessGroupId) !== false;
+  if (harness.view.kind !== "hidden") {
+    choices.push({ id: harnessGroupId, name: tr("harnessName"), checked: harnessShown, hint: null });
+  }
+  return { ...result, providers, harness, harnessShown, choices, toggle };
+}
+
+export type QuotaDock = ReturnType<typeof useQuotaDock>;
+
+export function ProviderUsageDock({ dock, tr, language }: { dock: QuotaDock; tr: Translator; language: Language }) {
+  const { snapshot, state, now, lastSuccess, providers, harness, harnessShown } = dock;
   const [open, setOpen] = useState(() => readStored(openKey, raw => raw === true, false));
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const toggle = useRef<HTMLButtonElement>(null);
@@ -218,7 +265,6 @@ export function ProviderUsageDock({ visible, tr, language }: { visible: boolean;
   const content = useRef<HTMLDivElement>(null);
   const focusAfterToggle = useRef(false);
   const panel = useId();
-  const providers = useMemo(() => groupProviderUsage(snapshot), [snapshot]);
   const selected = providers.find(provider => provider.id === selectedId);
   const harnessSelected = harnessShown && selectedId === harnessGroupId;
   const percent = useMemo(() => new Intl.NumberFormat(language, { style: "percent", maximumFractionDigits: 0 }), [language]);
@@ -245,7 +291,7 @@ export function ProviderUsageDock({ visible, tr, language }: { visible: boolean;
   }) }));
   const status = state === "loading" ? "loading" : state === "error" ? (snapshot ? "quotaStale" : "quotaLoadError")
     : state === "partial" ? "quotaPartial"
-    : providers.length === 0 && !harnessShown ? "quotaNoProviders" : null;
+    : null;
   const warning = state === "error" || state === "partial";
   const lastSuccessMessage = warning && lastSuccess !== null ? tr("quotaLastSuccess", {
     date: new Intl.DateTimeFormat(language, { dateStyle: "medium", timeStyle: "short" }).format(lastSuccess),
@@ -269,10 +315,11 @@ export function ProviderUsageDock({ visible, tr, language }: { visible: boolean;
   }
 
   const compactLabel = [tr("quotaExpand"), ...summaries.flatMap(({ provider, windows }) => windows.length > 0
-    ? windows.map(window => window.description) : tr("quotaProviderUnavailable", { name: provider.displayName })),
+    ? [...windows.map(window => window.description), provider.sources.some(source => source.refreshError !== undefined) && tr("quotaStale")] : tr("quotaProviderUnavailable", { name: provider.displayName })),
     harnessShown && harnessDescription(harness.view, language, tr),
     status && tr(status), lastSuccessMessage].filter(Boolean).join(". ");
 
+  if (!providers.length && !harnessShown && state === "ready") return null;
   return <section className="db-quota" aria-label={tr("quotaSection")} data-open={open}>
     {!open && <button type="button" ref={toggle} className="db-quota-toggle" aria-label={compactLabel}
       aria-expanded={false} aria-controls={panel} onClick={() => changeOpen(true)} onKeyDown={event => {
@@ -318,6 +365,7 @@ export function ProviderUsageDock({ visible, tr, language }: { visible: boolean;
         </div>
         <div ref={content} className="db-quota-content">
           {harnessSelected ? <HarnessDetails view={harness.view} lastSuccess={harness.lastSuccess} language={language} tr={tr}/>
+            : selected && !selected.sources.length ? (state === "ready" && <div className="db-quota-subtitle">{tr("quotaUnsupported", { name: selected.displayName })}</div>)
             : selected ? <ProviderDetails provider={selected} tr={tr} language={language} now={now} percent={percent}/>
             : <>
               {summaries.map(({ provider, windows }) => <QuotaSummaryRow key={provider.id} provider={provider} windows={windows} tr={tr}/>)}

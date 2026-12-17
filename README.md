@@ -4,6 +4,12 @@ Your BB projects, chats and applications in one workspace.
 
 BBDesk combines an application launcher, project tabs and live activity indicators. Embedded chat and new-thread creation use BB's native components.
 
+## What's new in 0.1.20
+
+Choose which providers appear in the quota dock under **Catalog → More settings → Providers**. BBDesk hides providers without quota data by default. You can still select them to see a dash and open their cards for details. Choices are saved in this browser.
+
+See the [0.1.20 release notes](docs/releases/v0.1.20.md).
+
 ## What's new in 0.1.19
 
 - **Harness usage:** View seven-day token totals and per-provider/model tokens and costs in the quota dock. Estimated costs are marked with ≈.

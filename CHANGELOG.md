@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.1.20
+
+- Choose which providers appear in the quota dock under **Catalog → More settings → Providers**. The selection applies to both the compact and expanded views and is saved in this browser.
+- Hide providers without reported quota windows by default. The settings list includes providers from BB’s directory and explains when limits are missing or sign-in is required. Select any of them to show a dash until data becomes available.
+- Show refresh errors on the affected provider’s card and mark retained quotas as stale. Other providers continue to update normally.
+
+See the [v0.1.20 release notes](docs/releases/v0.1.20.md).
+
 ## 0.1.19
 
 - Pin project threads independently of the Shared pool. Pins survive synchronization and plugin restarts, keep the thread visible, prevent hiding until unpinned, and mark its indicators in blue.

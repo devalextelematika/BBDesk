@@ -171,6 +171,11 @@
 .db-quota-source + .db-quota-source, .db-quota-window + .db-quota-window { border-top:1px solid var(--db-soft-border); margin-top:5px; padding-top:5px; }
 .db-quota-subtitle { color:var(--muted-foreground); font-size:10px; line-height:1.45; overflow-wrap:anywhere; margin:1px 0; }
 .db-quota-setting { margin-top:10px; }
+.db-quota-choices { margin:8px 0 14px; padding:0 6px 6px; min-width:0; border:1px solid var(--border); border-radius:8px; }
+.db-quota-choices legend { padding:0 5px; font-size:13px; font-weight:600; }
+.db-quota-choices p { margin:6px 8px 8px; color:var(--muted-foreground); font-size:12px; line-height:1.45; }
+.db-quota-choices label { border-radius:5px; overflow-wrap:anywhere; }
+.db-quota-choices small { margin-left:auto; text-align:right; color:var(--muted-foreground); font-size:11px; }
 .db-harness-chip { display:inline-flex; flex:none; align-items:center; gap:3px; font-size:10px; font-weight:600; font-variant-numeric:tabular-nums; white-space:nowrap; }
 .db-harness-summary { width:100%; border:0; border-radius:5px; background:none; color:inherit; font:inherit; text-align:left; cursor:pointer; }
 .db-quota-content > .db-quota-summary + .db-harness-summary { border-top:1px solid var(--db-soft-border); border-radius:0; }

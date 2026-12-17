@@ -52,7 +52,7 @@ test("the launcher dock shows localized quota summaries, details and saved visib
     assert.deepEqual(segments.map(node => node.dataset.level), ["warning", "critical", "critical"]);
     assert.deepEqual(segments.map(node => node.querySelector("progress").value), [80, 100, 95]);
     assert.equal(compact.textContent.trim(), "");
-    assert.deepEqual([...compact.querySelectorAll(".db-quota-summary")].map(node => node.querySelectorAll("progress").length), [2, 1, 0]);
+    assert.deepEqual([...compact.querySelectorAll(".db-quota-summary")].map(node => node.querySelectorAll("progress").length), [2, 1]);
     assert.match(segments[1].title, /Weekly limit.*Local machine.*local@example\.test/);
     assert.equal(segments[2].parentElement.dataset.single, "true");
     assert.equal(requests[0].pluginId, "bb--provider-usage");
@@ -147,8 +147,8 @@ test("full and partial refresh errors mark retained quotas until a healthy respo
   context.mock.timers.tick(60_000);
   next = report(47, provider("claude-code", "Claude Code", [], { status: "error" }));
   await update();
-  assert.match(warning().title, /Some quotas could not be refreshed/);
-  assert.ok(warning().title.includes(lastUpdate));
+  assert.equal(warning(), null);
+  assert.match(compact().getAttribute("aria-label"), /Claude Code: 82% used.*Could not refresh quotas/);
   assert.deepEqual(values(), [47, 82]);
 
   next = report(50, claude(21));
@@ -226,4 +226,51 @@ test("an unavailable usage RPC leaves the applications panel usable", async cont
   assert.ok(dock.getByText("Could not load provider quotas."));
   assert.equal(dock.queryByRole("progressbar"), null);
   assert.ok(slot.getByRole("complementary", { name: "Applications panel" }));
+});
+
+test("quota settings hide missing data by default and persist opt-ins and exclusions", async context => {
+  context.mock.getter(Object.getPrototypeOf(document), "visibilityState", () => "visible");
+  const sdk = { plugins: { callRpc: async ({ input, outputSchema }) => {
+    assert.ok(!input.providerIds.includes("acp-cursor"));
+    return outputSchema.parse({ machines: [{
+      id: "host", displayName: "Local", status: "connected", error: null, providers: [
+        provider("acp-grok", "Grok Build", [], { status: "error", message: "Run /usage inside grok instead." }),
+        provider("codex", "Codex", [{ label: "Weekly limit", usedPercent: 42, resetsAt: null }]),
+        provider("other", "Other", [], { status: "error", message: "Service offline" }),
+      ],
+    }] });
+  } } };
+  const options = { language: "en", sdk, providers: { status: "ready", providers: [
+    { id: "acp-cursor", displayName: "Cursor" }, { id: "acp-grok", displayName: "Grok Build" },
+  ] } };
+  const slot = mount(options);
+  const dock = within(slot.getByRole("region", { name: "Provider quotas" }));
+  const compact = await dock.findByRole("button", { name: /Codex: 42% used/ });
+  assert.doesNotMatch(compact.getAttribute("aria-label"), /Cursor|Grok|Other/);
+  fireEvent.click(slot.getByRole("button", { name: /Configure projects and applications/ }));
+  fireEvent.click(slot.getByRole("tab", { name: "More settings" }));
+  const choice = name => slot.getByRole("checkbox", { name });
+  assert.equal(choice("Codex").checked, true);
+  assert.equal(choice("Cursor").checked, false);
+  assert.ok(slot.getByText("BB does not report limits"));
+  assert.equal(slot.getAllByText("No data available").length, 2);
+  fireEvent.click(choice("Codex"));
+  assert.equal(document.querySelector(".db-quota"), null);
+  for (const name of ["Cursor", "Grok Build", "Other"]) fireEvent.click(choice(name));
+  fireEvent.click(slot.getByRole("button", { name: "Done" }));
+  slot.lifecycle.unmount();
+  const restored = mount(options);
+  const saved = within(restored.getByRole("region", { name: "Provider quotas" }));
+  const button = await saved.findByRole("button", { name: /Grok Build.*Other.*Cursor/ });
+  assert.doesNotMatch(button.getAttribute("aria-label"), /Codex/);
+  assert.equal(button.querySelector(".db-quota-warning"), null);
+  fireEvent.click(button);
+  assert.equal(saved.getAllByText("—").length, 3);
+  assert.equal(saved.queryByRole("button", { name: "Codex" }), null);
+  fireEvent.click(saved.getByRole("button", { name: "Cursor" }));
+  assert.ok(saved.getByText("BB does not report quotas for Cursor."));
+  fireEvent.click(saved.getByRole("button", { name: "Grok Build" }));
+  assert.ok(saved.getByText(/run \/usage/));
+  fireEvent.click(saved.getByRole("button", { name: "Other" }));
+  assert.ok(saved.getByText("Service offline"));
 });
