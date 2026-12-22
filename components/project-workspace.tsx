@@ -1,4 +1,4 @@
-import type { Ref } from "react";
+import type { ComponentPropsWithoutRef, Ref } from "react";
 import { experimental_useProviders as useProviders, useComposers, type NewThreadComposerProps } from "@get-bb/plugin-sdk/app";
 import { ThreadTabs } from "../thread-tabs";
 import { SplitWorkspace } from "../split-workspace";
@@ -6,6 +6,7 @@ import { startThreadDrag } from "../split-layout";
 import { RememberingNewThreadComposer as NewThreadComposer } from "../permission-composers";
 import { ConversationMetadata } from "../conversation-list";
 import { ThreadIndicator } from "./thread-indicator";
+import { RenameableThread, useTitleClick } from "./thread-rename";
 import { Icon } from "./ui/icon";
 import { SmallButton } from "./workspace-button";
 import { ExpandedChat } from "./workspace-chat";
@@ -22,6 +23,11 @@ function ThreadModelSummary({ threadId, providerId }: { threadId: string; provid
   const provider = providers.find(entry => entry.id === selectedProviderId)?.displayName || selectedProviderId;
   const summary = [provider, selection?.model, selection?.reasoningLevel].filter(Boolean).join(" · ");
   return summary && <span className="db-thread-model" title={summary}>{summary}</span>;
+}
+
+function ChatHeading({ id, onActivate, ...button }: { id: string; onActivate: () => void } & ComponentPropsWithoutRef<"button">) {
+  const onClick = useTitleClick(onActivate);
+  return <RenameableThread place="chat" id={id}><button type="button" {...button} className="db-thread-open" aria-expanded="true" aria-controls={`chat-${id}`} onClick={onClick}/></RenameableThread>;
 }
 
 export interface ProjectWorkspaceActions {
@@ -44,13 +50,13 @@ export function ProjectWorkspace({ projectId, model, actions, historyRef, tr }: 
         renderPane={(id, split) => {
           const displayed = model.split.panes.get(id)!;
           return <div className="db-thread" key={displayed.id}>
-            <div className="db-thread-line"><button type="button" className="db-thread-open" title={displayed.heading} aria-expanded="true" aria-controls={`chat-${displayed.id}`} onClick={() => split ? actions.activate(id) : actions.toggle(id)}>
+            <div className="db-thread-line"><ChatHeading id={displayed.id} title={displayed.heading} onActivate={() => split ? actions.activate(id) : actions.toggle(id)}>
               <ThreadIndicator threadId={displayed.id} tone={displayed.state.tone}/>
               <span className="db-thread-text">
                 <span className="db-thread-title">{displayed.title}{displayed.draft && tr("draftSuffix")}</span>
                 <ThreadModelSummary threadId={displayed.id} providerId={displayed.providerId}/>
               </span>
-              <span className={`db-state ${displayed.state.tone}`}>{displayed.state.text}</span>{!split && <Icon name="ChevronUp" className="db-icon"/>}</button>{split && <SmallButton label={tr("closeSplit", { name: displayed.title })} icon="X" onClick={() => actions.closePane(id)}/>}
+              <span className={`db-state ${displayed.state.tone}`}>{displayed.state.text}</span>{!split && <Icon name="ChevronUp" className="db-icon"/>}</ChatHeading>{split && <SmallButton label={tr("closeSplit", { name: displayed.title })} icon="X" onClick={() => actions.closePane(id)}/>}
             </div>
             <div className="db-chat" id={`chat-${displayed.id}`}><ExpandedChat threadId={displayed.id}/></div>
           </div>;
@@ -67,7 +73,7 @@ export function ProjectWorkspace({ projectId, model, actions, historyRef, tr }: 
     {model.history.open && model.compact && <div className="db-history-backdrop" style={{ pointerEvents: model.dragging ? "none" : undefined }} aria-hidden="true" onClick={() => actions.history(false)}/>}
     {model.history.open && <div ref={historyRef} className="db-history" id={`db-history-${projectId}`} role="region" aria-label={tr("recentThreads")}>
       <div className="db-picker-heading"><span>{tr("recentThreads")}</span><SmallButton label={tr("closeHistory")} icon="X" onClick={() => actions.history(false)}/></div>
-      {model.history.rows.length === 0 ? <div className="db-project-empty">{tr("noRecentThreads")}</div> : model.history.rows.map(t => <div className="db-history-entry" key={t.id}><button type="button" draggable onDragStart={event => startThreadDrag(event, projectId, t.id)} className="db-history-thread" aria-label={t.title} aria-pressed={model.history.selectedId === t.id} aria-controls="db-thread-workspace" title={t.title} onClick={() => actions.open(t.id)}><span className="db-thread-title">{t.title}</span><ConversationMetadata item={t.metadata}/></button><SmallButton label={tr("pinThread", { name: t.title })} icon="Pin" disabled={model.saving} onClick={() => actions.togglePin(t.id)}/><SmallButton label={tr("openAlongside", { name: t.title })} icon="Columns2" onClick={() => actions.add(t.id)}/></div>)}
+      {model.history.rows.length === 0 ? <div className="db-project-empty">{tr("noRecentThreads")}</div> : model.history.rows.map(t => <div className="db-history-entry" key={t.id}><RenameableThread place="history" id={t.id}><button type="button" draggable onDragStart={event => startThreadDrag(event, projectId, t.id)} className="db-history-thread" aria-label={t.title} aria-pressed={model.history.selectedId === t.id} aria-controls="db-thread-workspace" title={t.title} onClick={() => actions.open(t.id)}><span className="db-thread-title">{t.title}</span><ConversationMetadata item={t.metadata}/></button></RenameableThread><SmallButton label={tr("pinThread", { name: t.title })} icon="Pin" disabled={model.saving} onClick={() => actions.togglePin(t.id)}/><SmallButton label={tr("openAlongside", { name: t.title })} icon="Columns2" onClick={() => actions.add(t.id)}/></div>)}
       {model.project.available && <a className="db-all-conversations" href={model.project.href}>{tr("allProjectThreads")}</a>}
     </div>}
   </section>;

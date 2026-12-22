@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.21
+
+- Rename threads in place from project tabs, the More list, chat titles, history and the Shared pool: double-click, press F2, or choose Rename in BB's thread menu on right-click. Enter or a click elsewhere saves and Escape cancels.
+- A single click on the open chat's title now collapses it after a 0.3-second pause, so that a double click can start renaming. The rest of the header responds at once.
+
+See the [v0.1.21 release notes](docs/releases/v0.1.21.md).
+
 ## 0.1.20
 
 - Choose which providers appear in the quota dock under **Catalog → More settings → Providers**. The selection applies to both the compact and expanded views and is saved in this browser.

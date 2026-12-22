@@ -12,6 +12,7 @@ import { Catalog } from "./catalog";
 import type { CatalogChange } from "./catalog-config";
 import { Icon } from "./components/ui/icon";
 import { ThreadIndicator, ThreadPins } from "./components/thread-indicator";
+import { ThreadRenamingContext } from "./components/thread-rename";
 import { LauncherList } from "./components/launcher-list";
 import { ProviderUsageDock, useQuotaDock } from "./components/provider-usage-dock";
 import { readStored, writeStored } from "./browser-storage";
@@ -21,6 +22,7 @@ import { useWorkspace } from "./hooks/use-workspace";
 import { useWorkspaceSync } from "./hooks/use-workspace-sync";
 import { useThreadCompletion } from "./hooks/use-thread-completion";
 import { useWorkspaceActions } from "./hooks/use-workspace-actions";
+import { useThreadRename } from "./hooks/use-thread-rename";
 import { useAppSplit } from "./hooks/use-app-split";
 import { appPaneEngine, observeHostApps, openHostApp, releaseHostApp } from "./native-app-panes";
 import { useThreadDragging } from "./hooks/use-thread-dragging";
@@ -155,7 +157,8 @@ function DashboardPage({ headerSlot, mobileComposing }: { headerSlot: HTMLElemen
   });
   const selectedThread = creating ? null : sharedPool.open ? sharedPool.active || sharedPool.entries[0]?.threadId || null : historyOpened ?? opened;
   const completionThreads = useThreadCompletion(live.threads, selectedThread, live.status === "ready");
-  const workspace = createWorkspaceModel({ threads: completionThreads, projects: live.projects, config, tracked: data?.tracked, drafts, opened });
+  const { threads: namedThreads, renaming } = useThreadRename({ threads: completionThreads, sdk, root: launcherPanel.root, onError: () => setError("renameFailed") });
+  const workspace = createWorkspaceModel({ threads: namedThreads, projects: live.projects, config, tracked: data?.tracked, drafts, opened });
   const { connected, runningCount, attentionCount } = workspace;
   const activeProject = selectActiveProject(workspace, workspaceState.projectId);
   const { saving, togglePin, hide, spawnProject, spawnPool } = useWorkspaceActions(controller, workspace, snapshot, sdk, tr);
@@ -308,7 +311,7 @@ function DashboardPage({ headerSlot, mobileComposing }: { headerSlot: HTMLElemen
     <SmallButton label={tr("workspaceSettings")} icon="Settings2" disabled={!data || saving} onClick={openSettings}/>
     {!headerSlot && statusNotice}
   </Header>;
-  return <ThreadPins.Provider value={workspace.trackedById}><div ref={launcherPanel.root} className={`db-root${launcherPanel.resizing ? " db-resizing" : ""}`} lang={language} aria-busy={languageLoading || undefined} style={{ ...launcherPanel.style, visibility: languageLoading ? "hidden" : undefined }} onKeyDown={event => {
+  return <ThreadPins.Provider value={workspace.trackedById}><ThreadRenamingContext.Provider value={renaming}><div ref={launcherPanel.root} className={`db-root${launcherPanel.resizing ? " db-resizing" : ""}`} lang={language} aria-busy={languageLoading || undefined} style={{ ...launcherPanel.style, visibility: languageLoading ? "hidden" : undefined }} onKeyDown={event => {
     if (event.defaultPrevented) return;
     if (event.key === "Escape") {
       if (settings) { event.preventDefault(); event.stopPropagation(); setSettings(false); return; }
@@ -397,7 +400,7 @@ function DashboardPage({ headerSlot, mobileComposing }: { headerSlot: HTMLElemen
     }} config={config} projects={live.projects} apps={apps} appsReady={!!navigation} projectsStatus={live.status}
       quotaDock={quotaDock} showQuotaDock={showQuotaDock} onQuotaDockVisibility={changeQuotaVisibility}
       opener={settingsOpener} change={changeCatalog} onClose={() => setSettings(false)}/>}
-  </div></ThreadPins.Provider>;
+  </div></ThreadRenamingContext.Provider></ThreadPins.Provider>;
 }
 function DashboardViewport() {
   const frame = useRef<HTMLDivElement>(null);

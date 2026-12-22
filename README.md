@@ -4,6 +4,12 @@ Your BB projects, chats and applications in one workspace.
 
 BBDesk combines an application launcher, project tabs and live activity indicators. Embedded chat and new-thread creation use BB's native components.
 
+## What's new in 0.1.21
+
+Rename threads without leaving BBDesk: double-click a tab, chat title or history entry, press F2, or right-click and choose Rename. The new title also appears in BB's sidebar.
+
+See the [0.1.21 release notes](docs/releases/v0.1.21.md).
+
 ## What's new in 0.1.20
 
 Choose which providers appear in the quota dock under **Catalog → More settings → Providers**. BBDesk hides providers without quota data by default. You can still select them to see a dash and open their cards for details. Choices are saved in this browser.
@@ -77,6 +83,8 @@ See the [0.1.18 release notes](docs/releases/v0.1.18.md).
 - **Maintenance:** Simplify workspace state and views, remove unused UI dependencies and split automated tests into independent groups. Existing settings and storage formats are retained.
 
 Pool conversations from disconnected projects remain listed as unavailable until removed. Archived threads, threads hidden in BB and subagents are excluded.
+
+Rename a thread in place: double-click its tab, chat title or history entry, or press F2 while it is focused. Right-click (long-press on touch screens) opens BB's thread menu, which also has Rename and is the way to rename a thread listed under More. Enter or a click elsewhere saves, Escape cancels, and blank titles are ignored. The title changes in BB itself, so it also updates in the sidebar.
 
 Use the pin button on a project conversation tab or in history to keep that thread visible and prevent hiding it until unpinned. Pins are stored on the BB server, survive restarts and mark the thread's indicators in blue. To add a conversation to the Shared pool, drag it from a project tab or history onto the Shared pool button or workspace. Removing a conversation from the pool preserves its project pin. Title-bar indicators are grouped in project-tab order, with Common threads last.
 
