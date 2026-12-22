@@ -1,5 +1,6 @@
 import { useContext, useEffect, useLayoutEffect, useRef, useState, type DragEvent, type ReactNode } from "react";
 import { ThreadIndicator, ThreadPins } from "./components/thread-indicator";
+import { RenameableThread, renameKey, ThreadRenamingContext } from "./components/thread-rename";
 import { useTranslation } from "./use-translation";
 import { Icon } from "./components/ui/icon";
 import { startThreadDrag } from "./split-layout";
@@ -17,6 +18,8 @@ export function ThreadTabs({ threads, projectId, splitIds, onOpenBeside, activeI
 }) {
   const { t: tr } = useTranslation();
   const pins = useContext(ThreadPins);
+  const renaming = useContext(ThreadRenamingContext);
+  const menuOpen = useRef(false);
   const root = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const width = useElementWidth(root);
@@ -91,24 +94,33 @@ export function ThreadTabs({ threads, projectId, splitIds, onOpenBeside, activeI
       onClick={() => onTogglePin(thread.id)}><Icon name="Pin" className="db-icon"/></button>;
   }
   useEffect(() => {
+    menuOpen.current = false;
     if (!open) return;
-    const close = (event: PointerEvent) => { if (!root.current?.contains(event.target as Node)) setOpen(false); };
+    // The thread menu renders outside this list; choosing an item must not close it.
+    const close = (event: PointerEvent) => { if (!menuOpen.current && !root.current?.contains(event.target as Node)) setOpen(false); };
     document.addEventListener("pointerdown", close);
     return () => document.removeEventListener("pointerdown", close);
   }, [open]);
   const capacity = width ? Math.max(1, Math.floor((width - 132 - (leadingAction ? 36 : 0)) / (onTogglePin || onRemoveFromPool ? 194 : 168))) : threads.length;
   const visible = threads.slice(0, capacity);
   const selected = threads.find(thread => thread.id === activeId);
-  if (selected && !visible.includes(selected) && visible.length) visible[visible.length - 1] = selected;
+  function keepVisible(thread: ThreadTab | undefined) {
+    if (!thread || visible.includes(thread) || !visible.length) return;
+    const last = visible.length - 1;
+    visible[last > 0 && visible[last] === selected ? last - 1 : last] = thread;
+  }
+  keepVisible(selected);
+  // New activity must not push a tab into the overflow list while its title is edited.
+  keepVisible(threads.find(thread => renaming.editing === renameKey("tab", thread.id)));
   if (!preserveOrder) visible.sort(compareThreadCreation);
   const overflow = threads.filter(thread => !visible.includes(thread));
   function choose(id: string) { onSelect(id); setOpen(false); }
   return <div className="db-thread-dock" ref={root} data-measured-width={width} onKeyDown={event => {
-    if (event.key === "Escape" && open) { event.stopPropagation(); setOpen(false); trigger.current?.focus(); }
+    if (event.key === "Escape" && open && root.current?.contains(event.target as Node)) { event.stopPropagation(); setOpen(false); trigger.current?.focus(); }
   }}>
     {leadingAction}
     <div className="db-thread-tabs" role="tablist" aria-label={threadsLabel ?? tr("projectThreads")}>
-      {visible.map(thread => <div key={thread.id} className="db-thread-tab-item" role="presentation" data-selected={activeId === thread.id} data-drop={drop?.id === thread.id ? drop.after ? "after" : "before" : undefined} {...reorderTarget(thread.id, false)}><button type="button" role="tab" className="db-thread-tab"
+      {visible.map(thread => <div key={thread.id} className="db-thread-tab-item" role="presentation" data-selected={activeId === thread.id} data-drop={drop?.id === thread.id ? drop.after ? "after" : "before" : undefined} {...reorderTarget(thread.id, false)}><RenameableThread place="tab" id={thread.id}><button type="button" role="tab" className="db-thread-tab"
         aria-selected={activeId === thread.id} aria-controls="db-thread-workspace" tabIndex={activeId === thread.id || !selected && thread === visible[0] ? 0 : -1}
         draggable onDragStart={event => beginThreadDrag(event, thread)} onDragEnd={endThreadDrag}
         title={`${thread.title} · ${thread.detail} · ${thread.status} · ${tr("splitDragHelp")}${onReorder ? ` · ${tr("poolReorderHelp")}` : ""}`} aria-label={thread.caption ? `${thread.caption} · ${thread.title}: ${thread.status}` : `${thread.title}: ${thread.status}`}
@@ -120,18 +132,18 @@ export function ThreadTabs({ threads, projectId, splitIds, onOpenBeside, activeI
           if (next < 0) return;
           event.preventDefault(); choose(visible[next]!.id);
           root.current?.querySelectorAll<HTMLButtonElement>('[role="tab"]')[next]?.focus();
-        }}><ThreadIndicator threadId={thread.id} tone={thread.tone}/><span className="db-thread-tab-title">{thread.caption ? `${thread.caption} · ${thread.title}` : thread.title}</span>{splitIds.length > 1 && splitIds.includes(thread.id) && <Icon name="Columns2" className="db-split-mark"/>}</button>{threadControl(thread)}{hideControl(thread)}</div>)}
+        }}><ThreadIndicator threadId={thread.id} tone={thread.tone}/><span className="db-thread-tab-title">{thread.caption ? `${thread.caption} · ${thread.title}` : thread.title}</span>{splitIds.length > 1 && splitIds.includes(thread.id) && <Icon name="Columns2" className="db-split-mark"/>}</button></RenameableThread>{threadControl(thread)}{hideControl(thread)}</div>)}
     </div>
     {overflow.length > 0 && <button type="button" className="db-thread-more" ref={trigger} aria-expanded={open}
       aria-controls="db-thread-overflow" onClick={() => setOpen(!open)}>{tr("moreThreads", { count: overflow.length })}</button>}
     {children}
     {open && overflow.length > 0 && <section className="db-thread-overflow" id="db-thread-overflow" aria-label={tr("moreThreadsTitle")}>
       <div className="db-thread-overflow-list">{overflow.map(thread =>
-        <div className="db-thread-overflow-item" key={thread.id} data-drop={drop?.id === thread.id ? drop.after ? "after" : "before" : undefined} {...reorderTarget(thread.id, true)}><button type="button" draggable onDragStart={event => beginThreadDrag(event, thread)} onDragEnd={endThreadDrag}
+        <div className="db-thread-overflow-item" key={thread.id} data-drop={drop?.id === thread.id ? drop.after ? "after" : "before" : undefined} {...reorderTarget(thread.id, true)}><RenameableThread place="overflow" id={thread.id} onMenuOpenChange={next => { menuOpen.current = next; }}><button type="button" draggable onDragStart={event => beginThreadDrag(event, thread)} onDragEnd={endThreadDrag}
           onKeyDown={event => { if (event.altKey && event.key === "Enter") { event.preventDefault(); onOpenBeside(thread.id); setOpen(false); } }}
           onClick={() => { choose(thread.id); trigger.current?.focus(); }} title={`${thread.detail} · ${tr("splitDragHelp")}${onReorder ? ` · ${tr("poolReorderHelp")}` : ""}`}>
           <ThreadIndicator threadId={thread.id} tone={thread.tone}/><span className="db-thread-tab-title">{thread.caption ? `${thread.caption} · ${thread.title}` : thread.title}</span><small>{thread.status}</small>
-        </button>{threadControl(thread)}{hideControl(thread)}</div>)}</div>
+        </button></RenameableThread>{threadControl(thread)}{hideControl(thread)}</div>)}</div>
     </section>}
   </div>;
 }

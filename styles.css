@@ -383,6 +383,10 @@
 .db-root .db-thread-dock { position:relative; z-index:1; display:flex; align-items:center; gap:4px; flex:0 0 40px; min-width:0; padding:0 8px; border-top:1px solid var(--db-soft-border); }
 .db-root .db-thread-create.db-icon-btn { flex:0 0 32px; width:32px; height:32px; padding:7px; }
 .db-root .db-thread-create > .db-icon { width:14px; height:14px; }
+.db-root .db-thread-rename { flex:1; min-width:0; width:0; height:26px; margin:0 4px; padding:0 6px; border:1px solid var(--ring); border-radius:4px; outline:none; background:var(--background); color:var(--foreground); font:inherit; font-size:12px; }
+.db-root .db-thread-rename[data-place="chat"] { height:32px; margin:0 6px 0 10px; font-size:13px; font-weight:650; }
+.db-root .db-thread-rename[data-place="history"] { height:32px; }
+@media (pointer:coarse) { .db-root .db-thread-rename { height:36px; font-size:16px; } }
 .db-root .db-thread-create:focus-visible { outline:2px solid var(--ring); outline-offset:-2px; }
 .db-root .db-thread-tabs { display:flex; align-items:center; flex:1; min-width:0; overflow:hidden; gap:4px; }
 .db-root .db-thread-tab-item { position:relative; display:flex; align-items:center; flex:0 1 164px; min-width:0; border-radius:5px; }

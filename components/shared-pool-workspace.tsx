@@ -5,6 +5,7 @@ import { SplitWorkspace } from "../split-workspace";
 import { RememberingNewThreadComposer as NewThreadComposer } from "../permission-composers";
 import { sharedPoolComposer } from "../workspace-transitions";
 import { ThreadIndicator } from "./thread-indicator";
+import { RenameableThread } from "./thread-rename";
 import { Icon } from "./ui/icon";
 import { SmallButton } from "./workspace-button";
 import { ExpandedChat } from "./workspace-chat";
@@ -32,9 +33,9 @@ export function SharedPoolWorkspace({ model, actions, drop, tr }: {
         renderPane={id => {
           const row = model.rows.get(id)!;
           return <div className="db-thread" key={id}>
-            <div className="db-thread-line" data-tone={row.state?.tone ?? "unknown"}><button type="button" className="db-thread-open" title={row.heading} aria-expanded="true" aria-controls={`chat-${id}`} onClick={() => actions.activate(id)}>
+            <div className="db-thread-line" data-tone={row.state?.tone ?? "unknown"}><RenameableThread place="chat" id={id}><button type="button" className="db-thread-open" title={row.heading} aria-expanded="true" aria-controls={`chat-${id}`} onClick={() => actions.activate(id)}>
               <ThreadIndicator threadId={row.id} tone={row.state?.tone ?? "unknown"}/><span className="db-thread-text"><span className="db-thread-project">{row.caption}</span><span className="db-thread-title">{row.title}{row.draft && tr("draftSuffix")}</span></span>{row.state && <span className={`db-state ${row.state.tone}`}>{row.state.text}</span>}
-            </button><SmallButton label={tr("removeFromPool", { name: row.title })} icon="X" onClick={() => actions.remove(id)}/></div>
+            </button></RenameableThread><SmallButton label={tr("removeFromPool", { name: row.title })} icon="X" onClick={() => actions.remove(id)}/></div>
             {row.available ? <div className="db-chat" id={`chat-${id}`}><ExpandedChat threadId={id}/></div> : <div className="db-project-empty">{tr("projectAccessHelp")}</div>}
           </div>;
         }}/> : <div className="db-project-empty">{tr("sharedPoolEmpty")}</div>)}
